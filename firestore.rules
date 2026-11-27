@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function existingPoints() {
+      return ('loyaltyPoints' in existing()) ? existing().loyaltyPoints : 0;
+    }
+
+    function existingTotalPoints() {
+      return ('totalPointsEarned' in existing()) ? existing().totalPointsEarned : 0;
+    }
+
+    function existingRedeemed() {
+      return ('freeDrinksRedeemed' in existing()) ? existing().freeDrinksRedeemed : 0;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.userId) &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 80 &&
+             data.email is string &&
+             data.email.size() <= 120 &&
+             data.phone is string &&
+             data.phone.size() <= 30 &&
+             (!('loyaltyMemberId' in data) || (data.loyaltyMemberId is string && data.loyaltyMemberId.size() <= 32)) &&
+             (!('loyaltyName' in data) || (data.loyaltyName is string && data.loyaltyName.size() <= 80)) &&
+             (!('loyaltyPhone' in data) || (data.loyaltyPhone is string && data.loyaltyPhone.size() <= 30)) &&
+             (!('loyaltyCardUrl' in data) || (data.loyaltyCardUrl is string && data.loyaltyCardUrl.size() <= 300)) &&
+             (!('loyaltyActive' in data) || (data.loyaltyActive is bool)) &&
+             (!('loyaltyPoints' in data) || (data.loyaltyPoints is int && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 10000)) &&
+             (!('totalPointsEarned' in data) || (data.totalPointsEarned is int && data.totalPointsEarned >= 0 && data.totalPointsEarned <= 100000)) &&
+             (!('freeDrinksRedeemed' in data) || (data.freeDrinksRedeemed is int && data.freeDrinksRedeemed >= 0 && data.freeDrinksRedeemed <= 1000)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidCafeOrder(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.userId) &&
+             data.orderRef is string &&
+             data.orderRef.size() >= 3 &&
+             data.orderRef.size() <= 24 &&
+             data.orderMode in ['dinein', 'pickup', 'delivery'] &&
+             data.customerName is string &&
+             data.customerName.size() >= 1 &&
+             data.customerName.size() <= 80 &&
+             data.customerPhone is string &&
+             data.customerPhone.size() >= 1 &&
+             data.customerPhone.size() <= 30 &&
+             (!('memberId' in data) || (data.memberId is string && data.memberId.size() <= 32)) &&
+             data.modeDetails is string &&
+             data.modeDetails.size() >= 1 &&
+             data.modeDetails.size() <= 400 &&
+             data.itemsSummary is string &&
+             data.itemsSummary.size() >= 1 &&
+             data.itemsSummary.size() <= 2000 &&
+             data.itemCount is int &&
+             data.itemCount >= 1 &&
+             data.itemCount <= 100 &&
+             data.subtotal is int &&
+             data.subtotal >= 1 &&
+             data.subtotal <= 500000 &&
+             data.deliveryFee is int &&
+             data.deliveryFee >= 0 &&
+             data.deliveryFee <= 10000 &&
+             data.total is int &&
+             data.total >= 1 &&
+             data.total <= 510000 &&
+             data.total == data.subtotal + data.deliveryFee &&
+             data.paymentMethod is string &&
+             data.paymentMethod.size() >= 1 &&
+             data.paymentMethod.size() <= 40 &&
+             data.orderSlip is string &&
+             data.orderSlip.size() >= 1 &&
+             data.orderSlip.size() <= 4000 &&
+             data.status in ['sent', 'completed', 'cancelled'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'email', 'phone', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'email', 'phone',
+                         'loyaltyMemberId', 'loyaltyName', 'loyaltyPhone', 'loyaltyCardUrl', 'loyaltyActive',
+                         'loyaltyPoints', 'totalPointsEarned', 'freeDrinksRedeemed',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       (!('loyaltyPoints' in incoming()) || incoming().loyaltyPoints == 0) &&
+                       (!('totalPointsEarned' in incoming()) || incoming().totalPointsEarned == 0) &&
+                       (!('freeDrinksRedeemed' in incoming()) || incoming().freeDrinksRedeemed == 0) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'email', 'phone',
+                         'loyaltyMemberId', 'loyaltyName', 'loyaltyPhone', 'loyaltyCardUrl', 'loyaltyActive',
+                         'loyaltyPoints', 'totalPointsEarned', 'freeDrinksRedeemed',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       (
+                         // Action: Update contact details
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'updatedAt']) ||
+                         // Action: Link or update LaLuna x Stampee loyalty card
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'phone',
+                           'loyaltyMemberId', 'loyaltyName', 'loyaltyPhone', 'loyaltyCardUrl', 'loyaltyActive',
+                           'updatedAt'
+                         ]) ||
+                         // Action: Earn loyalty points (bounded +1..+10 per earn event)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'loyaltyPoints', 'totalPointsEarned', 'updatedAt'
+                           ]) &&
+                           incoming().loyaltyPoints > existingPoints() &&
+                           incoming().loyaltyPoints <= existingPoints() + 10 &&
+                           incoming().totalPointsEarned == existingTotalPoints() + (incoming().loyaltyPoints - existingPoints())
+                         ) ||
+                         // Action: Redeem 10 loyalty points for a FREE drink
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'loyaltyPoints', 'freeDrinksRedeemed', 'updatedAt'
+                           ]) &&
+                           existingPoints() >= 10 &&
+                           incoming().loyaltyPoints == existingPoints() - 10 &&
+                           incoming().freeDrinksRedeemed == existingRedeemed() + 1
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      match /orders/{orderId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(orderId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(orderId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'orderRef', 'orderMode', 'customerName', 'customerPhone',
+                           'modeDetails', 'itemsSummary', 'itemCount', 'subtotal', 'deliveryFee',
+                           'total', 'paymentMethod', 'orderSlip', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'orderRef', 'orderMode', 'customerName', 'customerPhone',
+                           'memberId', 'modeDetails', 'itemsSummary', 'itemCount', 'subtotal',
+                           'deliveryFee', 'total', 'paymentMethod', 'orderSlip', 'status',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().status == 'sent' &&
+                         isValidCafeOrder(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(orderId) &&
+                         isOwner(userId) &&
+                         isValidCafeOrder(incoming()) &&
+                         existing().status == 'sent' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().orderRef == existing().orderRef &&
+                         incoming().total == existing().total &&
+                         // Action: Mark sent order as completed or cancelled (terminal lock)
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                         incoming().status in ['completed', 'cancelled'];
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(orderId) && isOwner(userId);
+      }
+    }
+  }
+}

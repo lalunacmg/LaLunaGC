@@ -1,0 +1,6 @@
+{
+  "name": "LaLuna Cafe",
+  "description": "Order food, craft coffee, reserve dine-in tables, and track your digital loyalty card at LaLuna Grill + Cafe.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

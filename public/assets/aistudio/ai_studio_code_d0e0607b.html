@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LaLuna Grill + Cafe | Order App</title>
+
+  <!-- PWA & iOS / Android Installable App Meta Tags -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f0f11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LaLuna Cafe" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f0f11'/%3E%3Cpath d='M256 96C164 96 96 168 96 256s72 160 160 160c76 0 138-50 154-120-32 44-82 68-136 68-74 0-124-56-124-122 0-62 46-112 106-146z' stroke='%23f59e0b' stroke-width='20' fill='none'/%3E%3Cpath d='M292 92c12 46 46 64 40 110 18-12 24-28 24-28 18 34 24 74 6 108-18 34-58 52-92 40-40-12-62-52-52-98 6-24 18-40 24-52 0 24 12 34 18 34-6-46 16-80 32-114z' fill='%23f97316'/%3E%3C/svg%3E" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Outfit', 'sans-serif'] },
+          colors: {
+            luna: {
+              bg: '#0f0f11',
+              card: '#18181c',
+              border: '#27272e',
+              orange: '#ea580c',
+              orangeLight: '#f97316',
+              green: '#228b45',
+              red: '#dc2626',
+              messenger: '#0084FF'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    body { background-color: #0f0f11; color: #f4f4f5; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass { background: rgba(18, 18, 22, 0.86); backdrop-filter: blur(14px); }
+    .glow-orange { box-shadow: 0 0 25px rgba(234, 88, 12, 0.3); }
+    .glow-messenger { box-shadow: 0 0 24px rgba(0, 132, 255, 0.35); }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+
+    /* Custom Animations */
+    @keyframes flameFlicker {
+      0%, 100% { transform: scaleY(1) scaleX(1) translateY(0); opacity: 1; }
+      30% { transform: scaleY(1.06) scaleX(0.97) translateY(-1px); opacity: 0.94; }
+      60% { transform: scaleY(0.96) scaleX(1.03) translateY(0.5px); opacity: 1; }
+      80% { transform: scaleY(1.04) scaleX(0.98) translateY(-0.5px); opacity: 0.96; }
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.94) translateY(14px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    @keyframes cartPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.35); }
+      100% { transform: scale(1); }
+    }
+    @keyframes ambientPulse {
+      0%, 100% { opacity: 0.35; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.08); }
+    }
+    .animate-flame { transform-origin: 44px 48px; animation: flameFlicker 2.4s ease-in-out infinite; }
+    .animate-card { animation: fadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .animate-modal { animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .animate-drawer { animation: slideInRight 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .animate-pop { animation: cartPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .animate-ambient { animation: ambientPulse 6s ease-in-out infinite; }
+
+    /* Toast Notification */
+    #toast {
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+      transform: translate(-50%, -140%);
+      opacity: 0;
+    }
+    #toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-28">
+
+  <!-- INTERACTIVE TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-4 left-1/2 z-[60] pointer-events-none px-4 py-2.5 rounded-full bg-zinc-900/95 border border-luna-orange/60 shadow-2xl flex items-center gap-2 text-xs font-bold text-white whitespace-nowrap">
+    <span class="w-5 h-5 rounded-full bg-luna-green text-white flex items-center justify-center text-[10px]">✓</span>
+    <span id="toastText">Added to order!</span>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 glass border-b border-luna-border">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      
+      <!-- Official LaLuna Horizontal Logo (Transparent Background, Animated Flame on Left) -->
+      <div class="cursor-pointer flex items-center select-none shrink-0 group transition transform active:scale-95" onclick="window.scrollTo({top:0, behavior:'smooth'})" aria-label="LaLuna Grill + Cafe">
+        <svg class="h-10 sm:h-12 w-auto overflow-visible" viewBox="0 0 322 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="moonGold" x1="10" y1="8" x2="62" y2="68" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff4b8"/><stop offset="35%" stop-color="#f59e0b"/>
+              <stop offset="75%" stop-color="#d97706"/><stop offset="100%" stop-color="#fde68a"/>
+            </linearGradient>
+            <linearGradient id="flameGrad" x1="42" y1="10" x2="42" y2="50" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fbbf24"/><stop offset="45%" stop-color="#f97316"/><stop offset="100%" stop-color="#c2410c"/>
+            </linearGradient>
+            <linearGradient id="laGreen" x1="82" y1="14" x2="82" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2da052"/><stop offset="100%" stop-color="#196b34"/>
+            </linearGradient>
+            <linearGradient id="lunaOrange" x1="140" y1="8" x2="140" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#ea580c"/><stop offset="100%" stop-color="#c2410c"/>
+            </linearGradient>
+            <filter id="neonGlow" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow dx="0" dy="0" stdDeviation="2.2" flood-color="#f59e0b" flood-opacity="0.55"/>
+            </filter>
+            <filter id="word3d" x="-5%" y="-5%" width="115%" height="115%">
+              <feDropShadow dx="1.5" dy="1.5" stdDeviation="0.4" flood-color="#000000" flood-opacity="0.75"/>
+            </filter>
+          </defs>
+          <g filter="url(#neonGlow)">
+            <path d="M 38 11 C 21 11 9 24 9 40 C 9 56 22 68 38 68 C 52 68 63 59 66 46 C 60 54 51 58 41 58 C 28 58 19 48 19 36 C 19 25 27 16 38 11 Z" stroke="url(#moonGold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <path d="M 31 18 C 19 22 13 33 15 45 C 17 55 26 62 37 63" stroke="#fef3c7" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="0.85"/>
+            <g class="animate-flame">
+              <path d="M 44 10 C 46 18 52 21 51 29 C 54 27 55 24 55 24 C 58 30 59 37 56 43 C 53 49 46 52 40 50 C 33 48 29 41 31 33 C 32 29 34 26 35 24 C 35 28 37 30 38 30 C 37 22 41 16 44 10 Z" fill="url(#flameGrad)"/>
+              <path d="M 44 22 C 45 27 49 31 48 37 C 47 41 44 43 41 42 C 38 41 37 37 39 33 C 40 35 41 35 41 35 C 41 30 42 26 44 22 Z" fill="#fde047" opacity="0.75"/>
+              <path d="M 43 38 C 44 41 43 46 40 49 C 43 49 47 46 47 41 C 47 39 45 38 43 38 Z" fill="#18181c" opacity="0.65"/>
+            </g>
+          </g>
+          <g filter="url(#word3d)">
+            <rect x="82" y="14" width="12" height="38" rx="1" fill="url(#laGreen)"/>
+            <path fill-rule="evenodd" fill="url(#laGreen)" d="M 98 37 A 18 15 0 0 1 134 37 L 134 52 L 116 52 A 18 15 0 0 1 98 37 Z M 116 33.5 A 5.5 5.5 0 1 0 116 44.5 A 5.5 5.5 0 1 0 116 33.5 Z"/>
+            <path fill="url(#lunaOrange)" d="M 140 8 L 156 8 L 156 38 L 178 38 L 178 52 L 140 52 Z"/>
+            <path fill="url(#lunaOrange)" d="M 182 22 L 195 22 L 195 36 A 8 7 0 0 0 211 36 L 211 22 L 224 22 L 224 36 A 21 16 0 0 1 182 36 Z"/>
+            <path fill="url(#lunaOrange)" d="M 230 52 L 230 38 A 21 16 0 0 1 272 38 L 272 52 L 259 52 L 259 38 A 8 7 0 0 0 243 38 L 243 52 Z"/>
+            <path fill-rule="evenodd" fill="url(#lunaOrange)" d="M 278 37 A 18 15 0 0 1 314 37 L 314 52 L 296 52 A 18 15 0 0 1 278 37 Z M 296 33.5 A 5.5 5.5 0 1 0 296 44.5 A 5.5 5.5 0 1 0 296 33.5 Z"/>
+          </g>
+          <polygon points="82,65 113,64 113,66" fill="#2da052"/>
+          <text x="198" y="69" text-anchor="middle" fill="#dc2626" font-family="Outfit, sans-serif" font-size="11.5" font-weight="600" letter-spacing="4.2">GRILL+CAFE</text>
+          <polygon points="283,64 314,65 283,66" fill="#2da052"/>
+        </svg>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button onclick="openInstallModal()" id="headerInstallBtn" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900 border border-luna-border hover:border-zinc-500 transition active:scale-95 text-xs font-semibold text-zinc-200">
+          📲 Install App
+        </button>
+
+        <button onclick="openAuthModal()" id="headerAuthBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-border hover:border-luna-orange transition active:scale-95 text-xs font-bold text-white">
+          <span id="headerAuthIcon">👤</span>
+          <span id="headerAuthLabel" class="max-w-[75px] truncate">Sign In</span>
+        </button>
+
+        <button onclick="openLoyaltyModal()" id="headerLoyaltyBtn" class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-orange/50 hover:border-luna-orange transition active:scale-95 text-xs font-bold">
+          <span class="text-luna-orangeLight">★</span>
+          <span id="headerLoyaltyLabel" class="hidden sm:inline">Rewards</span>
+        </button>
+
+        <button onclick="openCart()" id="headerCartBtn" class="relative p-2.5 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white transition active:scale-90 glow-orange">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+          </svg>
+          <span id="cartBadge" class="hidden absolute -top-1.5 -right-1.5 bg-luna-green text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MOBILE APP INSTALL BANNER -->
+  <div id="mobileInstallBanner" class="sm:hidden max-w-5xl mx-auto px-4 pt-3 animate-card">
+    <div class="rounded-xl bg-zinc-900 border border-luna-border px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+      <span class="text-zinc-300">📲 Get the <strong class="text-white">LaLuna App</strong> for iOS & Android</span>
+      <button onclick="openInstallModal()" class="px-3 py-1 rounded-lg bg-luna-orange text-white font-bold shrink-0 active:scale-95 transition">Install</button>
+    </div>
+  </div>
+
+  <!-- HERO & 3-WAY ORDER MODE SWITCHER -->
+  <section class="max-w-5xl mx-auto px-4 pt-4 pb-3 space-y-3">
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-zinc-900 via-[#1d140e] to-zinc-900 border border-luna-border p-5 sm:p-6 animate-card">
+      <!-- Animated Ambient Glow -->
+      <div class="pointer-events-none absolute -top-16 -right-16 w-60 h-60 rounded-full bg-luna-orange/20 blur-3xl animate-ambient"></div>
+      <div class="pointer-events-none absolute -bottom-20 -left-16 w-52 h-52 rounded-full bg-luna-green/15 blur-3xl animate-ambient"></div>
+
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-luna-green/15 text-emerald-400 border border-luna-green/40">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Open for Online Orders
+            </span>
+            <button onclick="openLoyaltyModal()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-luna-orange/15 hover:bg-luna-orange/25 text-luna-orangeLight border border-luna-orange/40 transition active:scale-95">
+              🎟️ LaLuna Rewards Card
+            </button>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Craving Grill & Craft Coffee?</h1>
+          <p class="text-sm text-zinc-400 mt-1">Order ahead for dine-in, pick-up, or delivery — and collect digital stamps on your <strong class="text-white">LaLuna Loyalty Card</strong>!</p>
+        </div>
+
+        <div class="bg-black/60 p-1 rounded-xl border border-luna-border grid grid-cols-3 gap-1 w-full lg:w-auto shrink-0">
+          <button id="modeDinein" onclick="setOrderMode('dinein')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 active:scale-95 text-zinc-400 hover:text-white whitespace-nowrap">🍽️ Dine-in</button>
+          <button id="modePickup" onclick="setOrderMode('pickup')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 active:scale-95 text-zinc-400 hover:text-white whitespace-nowrap">🛍️ Pick-up</button>
+          <button id="modeDelivery" onclick="setOrderMode('delivery')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 active:scale-95 bg-luna-orange text-white whitespace-nowrap">🛵 Delivery</button>
+        </div>
+      </div>
+
+      <div id="modeBanner" class="relative z-10 mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300"></div>
+    </div>
+
+    <!-- CUSTOMER LOYALTY DASHBOARD WIDGET (SHOWN ONCE SIGNED UP) -->
+    <div id="dashboardLoyaltyWidget" class="hidden rounded-2xl bg-gradient-to-r from-[#261306] via-[#1a130e] to-zinc-900 border border-luna-orange/40 p-4 sm:p-5 animate-card">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-luna-orange/20 border border-luna-orange/50 flex items-center justify-center text-xl shrink-0">🎟️</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-luna-orangeLight">My LaLuna Loyalty Card</span>
+              <span class="px-2 py-0.5 rounded-full bg-luna-green/20 border border-luna-green/40 text-[9px] font-bold text-emerald-400">ACTIVE</span>
+            </div>
+            <div class="text-base font-extrabold text-white leading-tight mt-0.5">
+              <span id="dashMemberName"></span>
+              <span class="text-xs font-mono font-semibold text-zinc-400 ml-1.5" id="dashMemberId"></span>
+            </div>
+            <p class="text-xs text-zinc-400 mt-0.5">Synced to your account & auto-linked to orders</p>
+          </div>
+        </div>
+        <button onclick="openLoyaltyModal()" class="px-4 py-2 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-bold transition active:scale-95 glow-orange self-start sm:self-center">
+          View My Card ★
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEARCH & CATEGORY TABS -->
+  <section class="sticky top-[64px] sm:top-[72px] z-30 glass border-b border-luna-border py-3">
+    <div class="max-w-5xl mx-auto px-4 space-y-3">
+      <div class="relative">
+        <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="searchInput" type="text" oninput="renderMenu()" placeholder="Search Sisig, Spanish Latte, Wings, Halo-Halo..." class="w-full bg-luna-card border border-luna-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-luna-orange focus:ring-1 focus:ring-luna-orange/40 transition">
+      </div>
+      <div id="categoryTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </div>
+  </section>
+
+  <!-- MENU GRID -->
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <div id="menuContainer" class="space-y-8"></div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="max-w-5xl mx-auto px-4 pt-8 pb-6 mt-6 border-t border-luna-border text-center space-y-3">
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <a href="https://www.facebook.com/laluna.cmg" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-card hover:bg-zinc-800 border border-luna-border text-xs font-semibold text-zinc-300 hover:text-white transition active:scale-95">
+        <svg class="w-4 h-4 fill-current text-blue-500" viewBox="0 0 24 24"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
+        Facebook Page
+      </a>
+      <a href="https://m.me/laluna.cmg" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-messenger/15 hover:bg-luna-messenger/25 border border-luna-messenger/30 text-xs font-semibold text-blue-400 transition active:scale-95">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.91.25 1.87.38 2.88.38 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.98 7.45l-2.93 4.65c-.47.74-1.47.92-2.16.39l-2.33-1.75a.6.6 0 00-.72 0l-3.15 2.39c-.42.32-.97-.18-.69-.63l2.93-4.65c.47-.74 1.47-.92 2.16-.39l2.33 1.75a.6.6 0 00.72 0l3.15-2.39c.42-.32.97.18.69.63z"/></svg>
+        Message LaLuna
+      </a>
+      <button onclick="openInstallModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-card hover:bg-zinc-800 border border-luna-border text-xs font-semibold text-zinc-300 hover:text-white transition active:scale-95">
+        📲 Download App
+      </button>
+    </div>
+    <p class="text-[11px] text-zinc-500">© 2026 LaLuna Grill + Cafe • Digital Loyalty Powered by Stampee</p>
+  </footer>
+
+  <!-- FLOATING MOBILE CART BAR -->
+  <div id="floatingCartBar" class="hidden fixed bottom-4 left-4 right-4 max-w-xl mx-auto z-40 animate-modal">
+    <button onclick="openCart()" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white rounded-2xl p-4 shadow-2xl glow-orange flex items-center justify-between transition transform active:scale-[0.97]">
+      <div class="flex items-center gap-3">
+        <span id="floatCount" class="bg-black/25 px-2.5 py-1 rounded-lg text-sm font-bold">0</span>
+        <span class="font-bold text-sm sm:text-base">Review Order</span>
+      </div>
+      <span id="floatTotal" class="font-extrabold text-base sm:text-lg">₱0</span>
+    </button>
+  </div>
+
+  <!-- FIREBASE AUTH MODAL -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl overflow-hidden max-h-[90vh] flex flex-col animate-modal">
+      <div class="px-5 py-4 border-b border-luna-border flex items-center justify-between bg-zinc-900/80 shrink-0">
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-widest text-luna-orangeLight">LaLuna Account</div>
+          <h2 id="authModalTitle" class="text-base font-extrabold text-white">Sign In or Create Account</h2>
+        </div>
+        <button onclick="closeModal('authModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+
+      <div id="authFormView" class="p-5 space-y-4 overflow-y-auto">
+        <div class="bg-zinc-900 p-1 rounded-xl border border-luna-border grid grid-cols-2 gap-1">
+          <button type="button" id="authTabSignup" onclick="switchAuthTab('signup')" class="py-2 rounded-lg text-xs font-bold transition bg-luna-orange text-white">Create Account</button>
+          <button type="button" id="authTabSignin" onclick="switchAuthTab('signin')" class="py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white">Sign In</button>
+        </div>
+
+        <form onsubmit="handleEmailAuth(event)" class="space-y-3">
+          <div id="authNameGroup"><label class="text-[11px] text-zinc-400 font-semibold block mb-1">Full Name *</label><input id="authName" type="text" placeholder="Juan Dela Cruz" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>
+          <div id="authPhoneGroup"><label class="text-[11px] text-zinc-400 font-semibold block mb-1">Mobile Number *</label><input id="authPhone" type="tel" placeholder="0917 123 4567" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>
+          <div><label class="text-[11px] text-zinc-400 font-semibold block mb-1">Email Address *</label><input id="authEmail" type="email" required placeholder="you@email.com" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>
+          <div><label class="text-[11px] text-zinc-400 font-semibold block mb-1">Password *</label><input id="authPassword" type="password" required minlength="6" placeholder="Min. 6 characters" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>
+          <div id="authError" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl p-2.5"></div>
+          <button type="submit" id="authSubmitBtn" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white font-bold py-3 rounded-xl transition active:scale-[0.98] glow-orange">Create Free Account</button>
+        </form>
+
+        <div class="flex items-center gap-3 text-[11px] text-zinc-500"><div class="h-px flex-1 bg-luna-border"></div><span>OR</span><div class="h-px flex-1 bg-luna-border"></div></div>
+
+        <button type="button" onclick="handleGoogleAuth()" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-900 font-bold text-xs flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+          Continue with Google
+        </button>
+      </div>
+
+      <div id="authProfileView" class="hidden p-5 space-y-4 overflow-y-auto">
+        <div class="p-4 rounded-2xl bg-zinc-900 border border-luna-border flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-full bg-luna-orange/20 border border-luna-orange text-luna-orangeLight font-extrabold text-lg flex items-center justify-center" id="profAvatar">L</div>
+          <div class="min-w-0">
+            <div id="profName" class="font-bold text-white truncate"></div>
+            <div id="profEmail" class="text-xs text-zinc-400 truncate"></div>
+            <div id="profPhone" class="text-xs text-emerald-400 font-medium"></div>
+          </div>
+        </div>
+        <button onclick="closeModal('authModal'); openLoyaltyModal();" class="w-full py-3 rounded-xl bg-luna-orange/15 hover:bg-luna-orange/25 border border-luna-orange/40 text-luna-orangeLight text-xs font-bold transition active:scale-[0.98]">🎟️ Open My LaLuna Loyalty Card</button>
+        <button onclick="handleSignOut()" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold transition active:scale-[0.98]">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTALL APP MODAL (iOS & ANDROID) -->
+  <div id="installModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-sm rounded-3xl p-6 space-y-4 text-center animate-modal">
+      <div class="w-14 h-14 rounded-2xl bg-luna-orange/20 border border-luna-orange/50 flex items-center justify-center text-2xl mx-auto">📲</div>
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Install LaLuna App</h3>
+        <p class="text-xs text-zinc-400 mt-1">Add LaLuna Grill + Cafe to your phone's Home Screen for instant 1-tap ordering on iOS & Android.</p>
+      </div>
+      <div id="androidInstallBox" class="hidden">
+        <button onclick="triggerNativeInstall()" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white font-bold text-sm transition active:scale-95 glow-orange">Download & Install Now</button>
+      </div>
+      <div id="iosInstallBox" class="bg-zinc-900 border border-luna-border rounded-2xl p-4 text-left text-xs text-zinc-300 space-y-2.5">
+        <div class="font-bold text-white">🍎 For iPhone / iPad (Safari):</div>
+        <p>1. Tap the <strong class="text-white">Share</strong> icon (⬆️) at the bottom of Safari.</p>
+        <p>2. Scroll down and tap <strong class="text-luna-orangeLight">"Add to Home Screen"</strong>.</p>
+        <div class="font-bold text-white pt-2 border-t border-luna-border">🤖 For Android (Chrome):</div>
+        <p>1. Tap the <strong class="text-white">⋮ Menu</strong> icon at the top right.</p>
+        <p>2. Tap <strong class="text-luna-orangeLight">"Install App"</strong> or <strong class="text-luna-orangeLight">"Add to Home screen"</strong>.</p>
+      </div>
+      <button onclick="closeModal('installModal')" class="w-full py-2.5 rounded-xl border border-luna-border text-zinc-400 hover:text-white text-xs font-semibold">Close</button>
+    </div>
+  </div>
+
+  <!-- ITEM CUSTOMIZATION MODAL -->
+  <div id="itemModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-luna-card border border-luna-border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden max-h-[90vh] flex flex-col animate-modal">
+      <div class="p-5 border-b border-luna-border flex justify-between items-start shrink-0">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="modalCategory" class="text-[11px] font-bold uppercase tracking-wider text-luna-orangeLight"></span>
+            <span id="modalStar" class="hidden text-xs bg-luna-red/20 text-red-400 px-2 py-0.5 rounded-full font-semibold">★ Bestseller</span>
+          </div>
+          <h3 id="modalTitle" class="text-xl font-bold text-white mt-1"></h3>
+          <p id="modalDesc" class="text-xs text-zinc-400 mt-1"></p>
+        </div>
+        <button onclick="closeModal('itemModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+      <div id="modalOptions" class="p-5 space-y-5 overflow-y-auto"></div>
+      <div class="p-4 border-t border-luna-border bg-zinc-900/80 flex items-center gap-3 shrink-0">
+        <div class="flex items-center bg-luna-card border border-luna-border rounded-xl">
+          <button onclick="adjustModalQty(-1)" class="px-3.5 py-2.5 text-lg font-bold text-zinc-400 hover:text-white active:scale-90 transition">−</button>
+          <span id="modalQty" class="px-2 font-bold text-white">1</span>
+          <button onclick="adjustModalQty(1)" class="px-3.5 py-2.5 text-lg font-bold text-zinc-400 hover:text-white active:scale-90 transition">+</button>
+        </div>
+        <button onclick="confirmAddToCart()" class="flex-1 bg-luna-orange hover:bg-luna-orangeLight text-white font-bold py-3 px-4 rounded-xl transition active:scale-[0.98] glow-orange flex justify-between items-center">
+          <span>Add to Order</span>
+          <span id="modalPrice">₱0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CART & MESSENGER CHECKOUT DRAWER -->
+  <div id="cartModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
+    <div class="bg-luna-card border-l border-luna-border w-full max-w-md h-full flex flex-col animate-drawer">
+      <div class="p-4 sm:p-5 border-b border-luna-border space-y-3 shrink-0">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-white">Your Order</h2>
+            <p id="cartModeLabel" class="text-xs text-emerald-400 font-medium">🛵 Delivery Mode</p>
+          </div>
+          <button onclick="closeModal('cartModal')" class="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+        </div>
+        <div class="bg-zinc-900 p-1 rounded-xl border border-luna-border grid grid-cols-3 gap-1">
+          <button type="button" onclick="setOrderMode('dinein')" id="cartModeDinein" class="py-1.5 rounded-lg text-[11px] font-bold transition text-zinc-400">🍽️ Dine-in</button>
+          <button type="button" onclick="setOrderMode('pickup')" id="cartModePickup" class="py-1.5 rounded-lg text-[11px] font-bold transition text-zinc-400">🛍️ Pick-up</button>
+          <button type="button" onclick="setOrderMode('delivery')" id="cartModeDelivery" class="py-1.5 rounded-lg text-[11px] font-bold transition bg-luna-orange text-white">🛵 Delivery</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div id="cartItemsList" class="space-y-3"></div>
+        <div id="cartLoyaltyBanner" class="p-3 rounded-xl bg-zinc-900 border border-luna-border flex items-center justify-between gap-2 text-xs"></div>
+
+        <div id="checkoutForm" class="hidden space-y-3.5 pt-4 border-t border-luna-border">
+          <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Customer Details</h3>
+          <input id="custName" type="text" placeholder="Full Name *" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+          <input id="custPhone" type="tel" placeholder="Mobile Number (e.g. 0917...) *" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+
+          <div id="dineinFields" class="hidden space-y-3 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-orange/30">
+            <div class="text-xs font-bold text-luna-orangeLight">🍽️ Advance Dine-in Reservation</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-zinc-400 block mb-1">Arrival Date *</label><input id="dineDate" type="date" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+              <div><label class="text-[11px] text-zinc-400 block mb-1">Arrival Time *</label><input id="dineTime" type="time" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-zinc-400 block mb-1">Guests (Pax) *</label><input id="dinePax" type="number" min="1" max="50" value="2" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+              <div><label class="text-[11px] text-zinc-400 block mb-1">Seating Area</label>
+                <select id="dineSeating" class="w-full bg-luna-card border border-luna-border rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+                  <option value="Any Available">Any Available</option><option value="Indoor Cafe (AC)">Indoor Cafe (AC)</option><option value="Al Fresco / Grill Area">Al Fresco / Grill</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="pickupFields" class="hidden space-y-3 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-green/30">
+            <div class="text-xs font-bold text-emerald-400">🛍️ Pick-up Schedule</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="pickupAsapBtn" onclick="setPickupType('asap')" class="py-2 rounded-xl text-xs font-bold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight">ASAP (15–20 mins)</button>
+              <button type="button" id="pickupSchedBtn" onclick="setPickupType('scheduled')" class="py-2 rounded-xl text-xs font-bold border border-luna-border bg-luna-card text-zinc-400">Schedule Time</button>
+            </div>
+            <div id="pickupTimeBox" class="hidden">
+              <label class="text-[11px] text-zinc-400 block mb-1">Preferred Pick-up Time *</label>
+              <input id="pickupTime" type="time" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+            </div>
+          </div>
+
+          <div id="deliveryFields" class="space-y-2.5 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-border">
+            <div class="text-xs font-bold text-luna-orangeLight">🛵 Delivery Details</div>
+            <textarea id="custAddress" rows="2" placeholder="Complete Delivery Address & Nearest Landmark *" class="w-full bg-luna-card border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></textarea>
+            <input id="deliveryNotes" type="text" placeholder="Rider Notes (e.g. Gate color, call upon arrival)" class="w-full bg-luna-card border border-luna-border rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+          </div>
+
+          <div>
+            <label class="text-xs text-zinc-400 font-semibold block mb-1.5">Payment Method</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectPayment('GCash')" data-pay="GCash" class="pay-btn py-2 rounded-xl text-xs font-bold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight">GCash</button>
+              <button type="button" onclick="selectPayment('Maya')" data-pay="Maya" class="pay-btn py-2 rounded-xl text-xs font-bold border border-luna-border bg-zinc-900 text-zinc-400">Maya</button>
+              <button type="button" onclick="selectPayment('Cash')" data-pay="Cash" id="cashPayBtn" class="pay-btn py-2 rounded-xl text-xs font-bold border border-luna-border bg-zinc-900 text-zinc-400">Cash (COD)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="cartFooter" class="hidden p-5 border-t border-luna-border bg-zinc-900/95 space-y-3 shrink-0">
+        <div class="space-y-1.5 text-sm">
+          <div class="flex justify-between text-zinc-400"><span>Subtotal</span><span id="sumSubtotal">₱0</span></div>
+          <div id="sumDeliveryRow" class="flex justify-between text-zinc-400"><span>Delivery Fee</span><span id="sumDelivery">₱50</span></div>
+          <div class="flex justify-between text-white font-extrabold text-base pt-2 border-t border-luna-border"><span>Total</span><span id="sumTotal">₱0</span></div>
+        </div>
+        <button onclick="sendOrderToMessenger()" class="w-full bg-luna-messenger hover:bg-blue-500 text-white font-bold py-3.5 px-4 rounded-xl transition active:scale-[0.98] glow-messenger flex items-center justify-center gap-2.5">
+          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.91.25 1.87.38 2.88.38 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.98 7.45l-2.93 4.65c-.47.74-1.47.92-2.16.39l-2.33-1.75a.6.6 0 00-.72 0l-3.15 2.39c-.42.32-.97-.18-.69-.63l2.93-4.65c.47-.74 1.47-.92 2.16-.39l2.33 1.75a.6.6 0 00.72 0l3.15-2.39c.42-.32.97.18.69.63z"/></svg>
+          <span>Send Order via Messenger</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 100% IN-APP STAMPEE LOYALTY SIGNUP & CARD DASHBOARD MODAL -->
+  <div id="loyaltyModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl overflow-hidden max-h-[94vh] flex flex-col animate-modal">
+      <div class="px-5 py-4 border-b border-luna-border flex items-center justify-between bg-zinc-900/90 shrink-0">
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-widest text-luna-orangeLight">LaLuna × Stampee</div>
+          <h2 id="loyaltyModalTitle" class="text-base font-extrabold text-white">Join LaLuna Rewards</h2>
+        </div>
+        <button onclick="closeModal('loyaltyModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+
+      <div id="loyaltySignupView" class="p-4 space-y-3 overflow-y-auto flex-1">
+        <div class="bg-zinc-900 p-1 rounded-xl border border-luna-border grid grid-cols-2 gap-1">
+          <button type="button" id="tabStampeeJoin" onclick="switchLoyaltyTab('join')" class="py-2 rounded-lg text-xs font-bold transition bg-luna-orange text-white">1. Sign Up</button>
+          <button type="button" id="tabStampeeLink" onclick="switchLoyaltyTab('link')" class="py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white">2. Save to Dashboard</button>
+        </div>
+
+        <div id="stampeeJoinPane" class="space-y-3">
+          <p class="text-xs text-zinc-400">Complete your registration below to receive your official LaLuna loyalty card:</p>
+          <iframe id="stampeeJoinIframe" src="https://stampee.co/la-luna-grill-cafe/join/custom-1789519916201" class="w-full h-[420px] rounded-2xl border border-luna-border bg-white" loading="lazy"></iframe>
+          <button type="button" onclick="switchLoyaltyTab('link')" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-bold transition active:scale-[0.98] glow-orange">
+            Done Signing Up? Pin Card to My Dashboard →
+          </button>
+        </div>
+
+        <form id="stampeeLinkPane" onsubmit="handleLoyaltySignup(event)" class="hidden space-y-3.5">
+          <div class="p-3.5 rounded-xl bg-luna-green/10 border border-luna-green/30 text-xs text-zinc-300 leading-relaxed">
+            Save your registered details below so your <strong class="text-emerald-400">LaLuna Loyalty Card</strong> appears directly on your app dashboard and auto-links to all your orders!
+          </div>
+          <div><label class="text-[11px] text-zinc-400 font-semibold block mb-1">Full Name *</label><input id="loyName" type="text" required placeholder="Juan Dela Cruz" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>
+          <div><label class="text-[11px] text-zinc-400 font-semibold block mb-1">Registered Mobile Number *</label><input id="loyPhone" type="tel" required placeholder="0917 123 4567" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>
+          <div><label class="text-[11px] text-zinc-400 font-semibold block mb-1">Personal Stampee Card Link (Optional)</label><input id="loyCardUrl" type="url" placeholder="https://stampee.co/..." class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+          <button type="submit" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white font-bold py-3 rounded-xl transition active:scale-[0.98] glow-orange">
+            Show My Loyalty Card on Dashboard ★
+          </button>
+        </form>
+      </div>
+
+      <div id="loyaltyCardView" class="hidden p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#2d1607] via-[#1c130d] to-zinc-950 border border-luna-orange/50 p-4 shadow-xl">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-luna-orangeLight">Official Member Card</span>
+              <h3 id="cardMemberName" class="text-lg font-extrabold text-white mt-0.5"></h3>
+              <p id="cardMemberPhone" class="text-xs text-zinc-400"></p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-luna-green/20 border border-luna-green/50 text-[10px] font-bold text-emerald-400">ACTIVE ✓</span>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px]">
+            <span class="text-zinc-400">Member ID: <strong id="cardMemberId" class="text-white font-mono"></strong></span>
+            <button onclick="editLoyaltyProfile()" class="text-luna-orangeLight hover:underline font-semibold">Edit Details</button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-zinc-300">Live Stamp Card</div>
+          <iframe id="stampeeLiveCardIframe" class="w-full h-[380px] rounded-2xl border border-luna-border bg-white" loading="lazy"></iframe>
+        </div>
+        <p class="text-[11px] text-center text-zinc-400">Your Member ID is <strong class="text-emerald-400">automatically attached</strong> to your Messenger orders for stamping.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MESSENGER ORDER SENT MODAL -->
+  <div id="successModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl p-6 text-center space-y-4 max-h-[90vh] overflow-y-auto animate-modal">
+      <div class="w-14 h-14 rounded-full bg-luna-messenger/20 border border-luna-messenger text-blue-400 flex items-center justify-center mx-auto">
+        <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.91.25 1.87.38 2.88.38 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.98 7.45l-2.93 4.65c-.47.74-1.47.92-2.16.39l-2.33-1.75a.6.6 0 00-.72 0l-3.15 2.39c-.42.32-.97-.18-.69-.63l2.93-4.65c.47-.74 1.47-.92 2.16-.39l2.33 1.75a.6.6 0 00.72 0l3.15-2.39c.42-.32.97.18.69.63z"/></svg>
+      </div>
+      <div>
+        <h2 class="text-xl font-extrabold text-white">Opening Facebook Messenger!</h2>
+        <p class="text-xs text-zinc-400 mt-1">Order <span id="orderRef" class="text-white font-bold"></span> has been copied to your clipboard. Tap <strong class="text-white">Send</strong> in Messenger!</p>
+      </div>
+      <pre id="orderSlipPreview" class="bg-zinc-900 border border-luna-border rounded-2xl p-3.5 text-left text-[11px] text-zinc-300 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto"></pre>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="copyLastOrder()" id="copySlipBtn" class="py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold transition active:scale-95">📋 Copy Order Slip</button>
+        <button onclick="reopenMessenger()" class="py-3 rounded-xl bg-luna-messenger hover:bg-blue-500 text-white text-xs font-bold transition active:scale-95">💬 Open Messenger</button>
+      </div>
+      <button onclick="closeModal('successModal')" class="w-full py-2.5 rounded-xl border border-luna-border text-zinc-400 hover:text-white text-xs font-semibold">Back to Menu</button>
+    </div>
+  </div>
+
+  <!-- FIREBASE + PWA + INTERACTIVE APP MODULE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const FB_PAGE_USERNAME = 'laluna.cmg';
+    const STAMPEE_PUBLIC_SIGNUP_URL = 'https://stampee.co/la-luna-grill-cafe/join/custom-1789519916201';
+
+    let auth = null, db = null, isFirebaseLive = false;
+    if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY") {
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        isFirebaseLive = true;
+      } catch (err) { console.warn("Firebase init error:", err); }
+    }
+
+    // PWA Install
+    let deferredPrompt = null;
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault(); deferredPrompt = e;
+      document.getElementById('androidInstallBox').classList.remove('hidden');
+    });
+    function openInstallModal() {
+      document.getElementById('androidInstallBox').classList.toggle('hidden', !deferredPrompt);
+      openModal('installModal');
+    }
+    async function triggerNativeInstall() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt(); await deferredPrompt.userChoice;
+      deferredPrompt = null; closeModal('installModal');
+    }
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function popCartIcon() {
+      const badge = document.getElementById('cartBadge');
+      const btn = document.getElementById('headerCartBtn');
+      badge.classList.remove('animate-pop');
+      btn.classList.remove('animate-pop');
+      void badge.offsetWidth;
+      badge.classList.add('animate-pop');
+      btn.classList.add('animate-pop');
+    }
+
+    // COMPLETE MENU (Star moved from Banana Con Yelo -> Halo-Halo)
+    const MENU_DATA = [
+      { id: 'sn1', category: 'Snacks', name: 'French Fries', price: 120, desc: 'Crispy golden salted fries.' },
+      { id: 'sn2', category: 'Snacks', name: 'Tokyo Fries', price: 150, desc: 'Crispy fries topped with Japanese mayo, nori & savory glaze.' },
+      { id: 'sn3', category: 'Snacks', name: 'Loaded Nachos', price: 170, desc: 'Tortilla chips smothered in cheese sauce, beef & salsa.' },
+      { id: 'sn4', category: 'Snacks', name: 'Cheesy Hotdog', price: 160, desc: 'Grilled sausage in a soft bun loaded with melted cheese.' },
+      { id: 'sn5', category: 'Snacks', name: 'Chili Con Hotdog', price: 170, desc: 'Topped with hearty beef chili con carne and cheese.' },
+      { id: 'sn6', category: 'Snacks', name: 'Cheese Burger (w/ Fries)', price: 180, desc: 'Juicy grilled beef patty, cheddar cheese, served with fries.' },
+      { id: 'sn7', category: 'Snacks', name: 'Bacon Burger (w/ Fries)', price: 240, bestseller: true, desc: 'Our signature beef patty stacked with crispy bacon, cheese & fries.' },
+      { id: 'pa1', category: 'Pasta', name: 'Carbonara', price: 190, bestseller: true, desc: 'Rich creamy bacon pasta with parmesan & toasted garlic bread.' },
+      { id: 'pa2', category: 'Pasta', name: 'Seafood Marinara', price: 195, desc: 'Tangy tomato marinara tossed with mixed seafood & herbs.' },
+      { id: 'pa3', category: 'Pasta', name: 'Sausage Pesto', price: 240, desc: 'Aromatic basil pesto pasta topped with savory grilled sausage.' },
+      { id: 'ma1', category: 'Mains', name: 'Sisig Platter', price: 250, bestseller: true, desc: 'Sizzling crispy pork sisig topped with egg & calamansi. Great for sharing!' },
+      { id: 'ma2', category: 'Mains', name: 'Shanghai Platter', price: 150, desc: 'Crispy golden lumpia shanghai served with sweet chili dip.' },
+      { id: 'ma3', category: 'Mains', name: 'Chicken Wings', price: 220, desc: 'Crispy glazed wings. Choose 6 pcs (1 flavor) or 12 pcs (up to 2 flavors).', variants: [{ label: '6 pcs', price: 220 }, { label: '12 pcs', price: 320 }], flavors: ['Honey Butter', 'Soy Garlic', 'Buffalo'] },
+      { id: 'rm1', category: 'Rice Meals', name: 'R1 Grilled Quarter Leg', price: 160, desc: 'Flame-grilled quarter chicken leg served with 2 cups of rice.' },
+      { id: 'rm2', category: 'Rice Meals', name: 'R2 Grilled Quarter Wing', price: 180, desc: 'Flame-grilled quarter chicken wing served with 2 cups of rice.' },
+      { id: 'rm3', category: 'Rice Meals', name: 'R3 Sisig Rice w/ Egg', price: 160, desc: 'Solo sizzling sisig rice bowl topped with a fried egg.' },
+      { id: 'rm4', category: 'Rice Meals', name: 'R4 Salisbury Steak', price: 180, desc: 'Savory beef patty in rich mushroom gravy served with rice.' },
+      { id: 'cf1', category: 'Coffee', name: 'Americano', price: 100, variants: [{ label: 'Hot', price: 100 }, { label: 'Iced', price: 110 }] },
+      { id: 'cf2', category: 'Coffee', name: 'Cappuccino', price: 130, variants: [{ label: 'Hot', price: 130 }, { label: 'Iced', price: 140 }] },
+      { id: 'cf3', category: 'Coffee', name: 'Cafe Latte', price: 130, variants: [{ label: 'Hot', price: 130 }, { label: 'Iced', price: 140 }] },
+      { id: 'cf4', category: 'Coffee', name: 'Spanish Latte', price: 135, bestseller: true, desc: 'Sweet, creamy condensed milk latte.', variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf5', category: 'Coffee', name: 'Hazelnut Latte', price: 135, variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf6', category: 'Coffee', name: 'Caramel Latte', price: 135, variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf7', category: 'Coffee', name: 'Salted Caramel', price: 135, variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf8', category: 'Coffee', name: 'Caramel Macchiato', price: 140, variants: [{ label: 'Hot', price: 140 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf9', category: 'Coffee', name: 'Mocha', price: 145, bestseller: true, variants: [{ label: 'Hot', price: 145 }, { label: 'Iced', price: 155 }] },
+      { id: 'cf10', category: 'Coffee', name: 'White Mocha', price: 145, variants: [{ label: 'Hot', price: 145 }, { label: 'Iced', price: 155 }] },
+      { id: 'fr1', category: 'Frappe', name: 'Biscoff Frappe', price: 170, bestseller: true, desc: 'Ice-blended creamy Lotus Biscoff indulgence.' },
+      { id: 'fr2', category: 'Frappe', name: 'Nutella Frappe', price: 165, desc: 'Rich chocolate hazelnut ice-blended frappe.' },
+      { id: 'fr3', category: 'Frappe', name: 'Caramel Frappe', price: 160, desc: 'Smooth caramel ice-blended drink topped with drizzle.' },
+      { id: 'fr4', category: 'Frappe', name: 'Mocha Frappe', price: 150, desc: 'Classic espresso and chocolate ice blend.' },
+      { id: 'fr5', category: 'Frappe', name: 'White Mocha Frappe', price: 150, desc: 'Sweet white chocolate espresso ice blend.' },
+      { id: 'fs1', category: 'Fruit Shakes', name: 'Mango Shake', price: 120, bestseller: true, desc: 'Fresh ripe Philippine mango blended to perfection.' },
+      { id: 'fs2', category: 'Fruit Shakes', name: 'Avocado Shake', price: 120, desc: 'Creamy seasonal avocado shake.' },
+      { id: 'fs3', category: 'Fruit Shakes', name: 'Buko Pandan Shake', price: 120, desc: 'Refreshing young coconut & pandan flavor.' },
+      { id: 'mt1', category: 'Milktea', name: 'Taro Milktea', price: 79, bestseller: true, variants: [{ label: '16oz', price: 79 }, { label: '22oz', price: 89 }], sugar: true },
+      { id: 'mt2', category: 'Milktea', name: 'Okinawa Milktea', price: 79, variants: [{ label: '16oz', price: 79 }, { label: '22oz', price: 89 }], sugar: true },
+      { id: 'mt3', category: 'Milktea', name: 'Wintermelon Milktea', price: 79, variants: [{ label: '16oz', price: 79 }, { label: '22oz', price: 89 }], sugar: true },
+      { id: 'mt4', category: 'Milktea', name: 'Chocolate Milktea', price: 85, variants: [{ label: '16oz', price: 85 }, { label: '22oz', price: 95 }], sugar: true },
+      { id: 'mt5', category: 'Milktea', name: 'Cookies & Cream Milktea', price: 85, variants: [{ label: '16oz', price: 85 }, { label: '22oz', price: 95 }], sugar: true },
+      { id: 'ds1', category: 'Dessert', name: 'Banana Con Yelo', price: 100, desc: 'Sweetened saba bananas, shaved ice & creamy milk.' },
+      { id: 'ds2', category: 'Dessert', name: 'Halo-Halo', price: 120, bestseller: true, desc: 'Classic Filipino shaved ice dessert with mixed sweet toppings.' }
+    ];
+
+    let state = {
+      authMode: 'signup',
+      user: JSON.parse(localStorage.getItem('laluna_user') || 'null'),
+      member: JSON.parse(localStorage.getItem('laluna_stampee_member') || 'null'),
+      orderMode: 'delivery',
+      pickupType: 'asap',
+      activeCategory: 'All',
+      cart: [],
+      paymentMethod: 'GCash',
+      modalItem: null,
+      modalQty: 1,
+      selectedVariantIdx: 0,
+      selectedFlavor: '',
+      selectedFlavor2: '',
+      selectedSugar: '100%',
+      lastOrderText: '',
+      lastMessengerUrl: ''
+    };
+
+    const CATEGORIES = ['All', '★ Bestsellers', 'Snacks', 'Pasta', 'Mains', 'Rice Meals', 'Coffee', 'Frappe', 'Fruit Shakes', 'Milktea', 'Dessert'];
+
+    // FIREBASE AUTH
+    if (isFirebaseLive) {
+      onAuthStateChanged(auth, async (fbUser) => {
+        if (fbUser) {
+          const snap = await getDoc(doc(db, 'users', fbUser.uid));
+          const data = snap.exists() ? snap.data() : {};
+          state.user = { uid: fbUser.uid, name: data.name || fbUser.displayName || 'LaLuna Member', email: fbUser.email, phone: data.phone || '' };
+          if (data.loyalty) { state.member = data.loyalty; localStorage.setItem('laluna_stampee_member', JSON.stringify(state.member)); }
+          localStorage.setItem('laluna_user', JSON.stringify(state.user));
+        } else { state.user = null; localStorage.removeItem('laluna_user'); }
+        syncAuthUI(); syncLoyaltyUI();
+      });
+    }
+
+    function openAuthModal() { document.getElementById('authError').classList.add('hidden'); syncAuthUI(); openModal('authModal'); }
+    function switchAuthTab(mode) {
+      state.authMode = mode; const isUp = mode === 'signup';
+      document.getElementById('authTabSignup').className = `py-2 rounded-lg text-xs font-bold transition ${isUp ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('authTabSignin').className = `py-2 rounded-lg text-xs font-bold transition ${!isUp ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('authNameGroup').classList.toggle('hidden', !isUp);
+      document.getElementById('authPhoneGroup').classList.toggle('hidden', !isUp);
+      document.getElementById('authSubmitBtn').textContent = isUp ? 'Create Free Account' : 'Sign In';
+    }
+    function showAuthError(msg) { const el = document.getElementById('authError'); el.textContent = msg; el.classList.remove('hidden'); }
+
+    async function handleEmailAuth(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim(), password = document.getElementById('authPassword').value;
+      const name = document.getElementById('authName').value.trim(), phone = document.getElementById('authPhone').value.trim();
+      if (state.authMode === 'signup' && (!name || !phone)) { showAuthError('Please enter your Full Name and Mobile Number.'); return; }
+      if (isFirebaseLive) {
+        try {
+          if (state.authMode === 'signup') {
+            const cred = await createUserWithEmailAndPassword(auth, email, password);
+            await updateProfile(cred.user, { displayName: name });
+            const digits = phone.replace(/\D/g, '').slice(-4) || '0001';
+            const loyalty = { name, phone, cardUrl: '', memberId: `LL-${digits}` };
+            await setDoc(doc(db, 'users', cred.user.uid), { name, email, phone, loyalty, createdAt: serverTimestamp() });
+          } else { await signInWithEmailAndPassword(auth, email, password); }
+          closeModal('authModal'); showToast('Welcome to LaLuna!');
+        } catch (err) { showAuthError(err.message.replace('Firebase: ', '')); }
+      } else {
+        const displayName = name || email.split('@')[0], digits = (phone || '1234').replace(/\D/g, '').slice(-4);
+        state.user = { uid: 'local_' + Date.now(), name: displayName, email, phone };
+        if (state.authMode === 'signup' && !state.member) {
+          state.member = { name: displayName, phone, cardUrl: '', memberId: `LL-${digits}` };
+          localStorage.setItem('laluna_stampee_member', JSON.stringify(state.member));
+        }
+        localStorage.setItem('laluna_user', JSON.stringify(state.user));
+        syncAuthUI(); syncLoyaltyUI(); closeModal('authModal'); showToast(`Welcome, ${displayName}!`);
+      }
+    }
+
+    async function handleGoogleAuth() {
+      if (isFirebaseLive) {
+        try {
+          const res = await signInWithPopup(auth, new GoogleAuthProvider());
+          const uRef = doc(db, 'users', res.user.uid), snap = await getDoc(uRef);
+          if (!snap.exists()) await setDoc(uRef, { name: res.user.displayName, email: res.user.email, phone: '', createdAt: serverTimestamp() });
+          closeModal('authModal'); showToast('Signed in with Google!');
+        } catch (err) { showAuthError(err.message.replace('Firebase: ', '')); }
+      } else { showAuthError('Paste your Firebase Config keys in index.html to enable live Google Sign-In.'); }
+    }
+
+    async function handleSignOut() {
+      if (isFirebaseLive) await signOut(auth);
+      state.user = null; localStorage.removeItem('laluna_user');
+      syncAuthUI(); closeModal('authModal'); showToast('Signed out');
+    }
+
+    function syncAuthUI() {
+      const label = document.getElementById('headerAuthLabel'), formView = document.getElementById('authFormView'), profView = document.getElementById('authProfileView'), title = document.getElementById('authModalTitle');
+      if (state.user) {
+        label.textContent = state.user.name.split(' ')[0]; title.textContent = 'My Account';
+        formView.classList.add('hidden'); profView.classList.remove('hidden');
+        document.getElementById('profAvatar').textContent = state.user.name.charAt(0).toUpperCase();
+        document.getElementById('profName').textContent = state.user.name;
+        document.getElementById('profEmail').textContent = state.user.email;
+        document.getElementById('profPhone').textContent = state.user.phone || 'No mobile linked yet';
+        if (!document.getElementById('custName').value) document.getElementById('custName').value = state.user.name;
+        if (state.user.phone && !document.getElementById('custPhone').value) document.getElementById('custPhone').value = state.user.phone;
+      } else {
+        label.textContent = 'Sign In'; title.textContent = 'Sign In or Create Account';
+        formView.classList.remove('hidden'); profView.classList.add('hidden');
+      }
+    }
+
+    // STAMPEE LOYALTY
+    function syncLoyaltyUI() {
+      const label = document.getElementById('headerLoyaltyLabel'), btn = document.getElementById('headerLoyaltyBtn'), cartBanner = document.getElementById('cartLoyaltyBanner'), dashWidget = document.getElementById('dashboardLoyaltyWidget');
+      if (state.member) {
+        label.textContent = 'My Card';
+        btn.className = 'flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-green/15 border border-luna-green/60 hover:border-emerald-400 transition active:scale-95 text-xs font-bold text-emerald-400';
+        dashWidget.classList.remove('hidden');
+        document.getElementById('dashMemberName').textContent = state.member.name;
+        document.getElementById('dashMemberId').textContent = `(${state.member.memberId})`;
+        if (!document.getElementById('custName').value) document.getElementById('custName').value = state.member.name;
+        if (!document.getElementById('custPhone').value) document.getElementById('custPhone').value = state.member.phone;
+        cartBanner.innerHTML = `<div class="text-emerald-400 font-semibold">🎟️ Loyalty Card Linked <span class="text-zinc-400 font-normal">(${state.member.memberId})</span></div><button type="button" onclick="openLoyaltyModal()" class="text-luna-orangeLight underline font-semibold">View Card</button>`;
+      } else {
+        label.textContent = 'Rewards';
+        btn.className = 'flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-orange/50 hover:border-luna-orange transition active:scale-95 text-xs font-bold text-white';
+        dashWidget.classList.add('hidden');
+        cartBanner.innerHTML = `<div class="text-zinc-300">🎟️ Collect stamps with <strong class="text-luna-orangeLight">LaLuna Rewards</strong>!</div><button type="button" onclick="openLoyaltyModal()" class="px-2.5 py-1 rounded-lg bg-luna-orange text-white font-bold">Sign Up</button>`;
+      }
+    }
+
+    function openLoyaltyModal() { renderLoyaltyModal(); openModal('loyaltyModal'); }
+    function switchLoyaltyTab(tab) {
+      const isJoin = tab === 'join';
+      document.getElementById('tabStampeeJoin').className = `py-2 rounded-lg text-xs font-bold transition ${isJoin ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('tabStampeeLink').className = `py-2 rounded-lg text-xs font-bold transition ${!isJoin ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('stampeeJoinPane').classList.toggle('hidden', !isJoin);
+      document.getElementById('stampeeLinkPane').classList.toggle('hidden', isJoin);
+    }
+    function renderLoyaltyModal() {
+      const signupView = document.getElementById('loyaltySignupView'), cardView = document.getElementById('loyaltyCardView'), title = document.getElementById('loyaltyModalTitle');
+      if (!state.member) {
+        title.textContent = 'Join LaLuna Rewards'; signupView.classList.remove('hidden'); cardView.classList.add('hidden'); switchLoyaltyTab('join');
+      } else {
+        title.textContent = 'My LaLuna Loyalty Card'; signupView.classList.add('hidden'); cardView.classList.remove('hidden');
+        document.getElementById('cardMemberName').textContent = state.member.name;
+        document.getElementById('cardMemberPhone').textContent = state.member.phone;
+        document.getElementById('cardMemberId').textContent = state.member.memberId;
+        const liveIframe = document.getElementById('stampeeLiveCardIframe'), targetSrc = state.member.cardUrl || STAMPEE_PUBLIC_SIGNUP_URL;
+        if (liveIframe.src !== targetSrc) liveIframe.src = targetSrc;
+      }
+    }
+    async function handleLoyaltySignup(e) {
+      e.preventDefault();
+      const name = document.getElementById('loyName').value.trim(), phone = document.getElementById('loyPhone').value.trim(), cardUrl = document.getElementById('loyCardUrl').value.trim();
+      const digits = phone.replace(/\D/g, '').slice(-4) || Math.floor(1000 + Math.random() * 9000);
+      state.member = { name, phone, cardUrl, memberId: `LL-${digits}` };
+      localStorage.setItem('laluna_stampee_member', JSON.stringify(state.member));
+      if (isFirebaseLive && state.user?.uid) await setDoc(doc(db, 'users', state.user.uid), { loyalty: state.member, phone }, { merge: true });
+      syncLoyaltyUI(); renderLoyaltyModal(); showToast('Loyalty Card pinned to dashboard!');
+    }
+    function editLoyaltyProfile() {
+      if (state.member) {
+        document.getElementById('loyName').value = state.member.name || '';
+        document.getElementById('loyPhone').value = state.member.phone || '';
+        document.getElementById('loyCardUrl').value = state.member.cardUrl || '';
+      }
+      document.getElementById('loyaltyModalTitle').textContent = 'Update Loyalty Card';
+      document.getElementById('loyaltySignupView').classList.remove('hidden');
+      document.getElementById('loyaltyCardView').classList.add('hidden');
+      switchLoyaltyTab('link');
+    }
+
+    // MENU RENDER WITH STAGGERED ANIMATIONS & 1-TAP QUICK ADD
+    function renderCategories() {
+      document.getElementById('categoryTabs').innerHTML = CATEGORIES.map(cat => `
+        <button onclick="setCategory('${cat}')" class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 active:scale-95 border ${
+          state.activeCategory === cat ? 'bg-luna-orange text-white border-luna-orange shadow-lg shadow-luna-orange/25' : 'bg-luna-card text-zinc-400 border-luna-border hover:text-white hover:border-zinc-600'
+        }">${cat}</button>
+      `).join('');
+    }
+    function setCategory(cat) { state.activeCategory = cat; renderCategories(); renderMenu(); }
+
+    function quickAddItem(e, id) {
+      e.stopPropagation();
+      const item = MENU_DATA.find(i => i.id === id);
+      if (item.variants || item.flavors || item.sugar) { openItemModal(id); return; }
+      state.cart.push({ cartId: Date.now() + Math.random(), name: item.name, unitPrice: item.price, qty: 1, details: '' });
+      const btn = e.currentTarget;
+      btn.textContent = '✓';
+      btn.classList.add('bg-luna-green', 'scale-110');
+      setTimeout(() => { btn.textContent = '+'; btn.classList.remove('bg-luna-green', 'scale-110'); }, 800);
+      updateCartUI();
+      popCartIcon();
+      showToast(`Added ${item.name}`);
+    }
+
+    function renderMenu() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const container = document.getElementById('menuContainer');
+      const filtered = MENU_DATA.filter(item => {
+        const match = item.name.toLowerCase().includes(query) || item.category.toLowerCase().includes(query);
+        if (!match) return false;
+        if (state.activeCategory === 'All') return true;
+        if (state.activeCategory === '★ Bestsellers') return item.bestseller;
+        return item.category === state.activeCategory;
+      });
+      if (!filtered.length) {
+        container.innerHTML = `<div class="text-center py-16 text-zinc-500 animate-card">No menu items found for "${query}".</div>`;
+        return;
+      }
+      const grouped = filtered.reduce((acc, item) => { (acc[item.category] = acc[item.category] || []).push(item); return acc; }, {});
+      let cardIndex = 0;
+      container.innerHTML = Object.entries(grouped).map(([cat, items]) => `
+        <div>
+          <div class="flex items-center gap-3 mb-4"><h2 class="text-lg font-extrabold uppercase tracking-wider text-luna-orangeLight">${cat}</h2><div class="h-px flex-1 bg-luna-border"></div></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            ${items.map(item => {
+              const delay = Math.min(cardIndex++ * 35, 350);
+              const priceLabel = item.variants ? `₱${item.variants[0].price} – ₱${item.variants[item.variants.length - 1].price}` : `₱${item.price}`;
+              const isCustom = !!(item.variants || item.flavors || item.sugar);
+              return `
+                <div onclick="openItemModal('${item.id}')" style="animation-delay:${delay}ms" class="animate-card group bg-luna-card hover:bg-[#1f1f24] border border-luna-border hover:border-luna-orange/60 hover:-translate-y-1 hover:shadow-xl hover:shadow-luna-orange/10 active:scale-[0.98] rounded-2xl p-4 cursor-pointer transition-all duration-200 flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="font-bold text-white group-hover:text-luna-orangeLight transition leading-snug">${item.bestseller ? '<span class="text-luna-red mr-1">★</span>' : ''}${item.name}</h3>
+                      <span class="text-sm font-extrabold text-luna-orangeLight shrink-0">${priceLabel}</span>
+                    </div>
+                    ${item.desc ? `<p class="text-xs text-zinc-400 mt-1.5 line-clamp-2">${item.desc}</p>` : ''}
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-white/5">
+                    <span class="text-[11px] text-zinc-500">${isCustom ? 'Tap to customize' : 'Quick add or tap'}</span>
+                    <button type="button" onclick="quickAddItem(event, '${item.id}')" class="w-8 h-8 rounded-xl bg-zinc-800 group-hover:bg-luna-orange text-white flex items-center justify-center text-sm font-bold transition-all duration-200 active:scale-90">+</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ITEM CUSTOMIZATION (WITH 12 PCS DUAL-FLAVOR WINGS)
+    function openItemModal(id) {
+      const item = MENU_DATA.find(i => i.id === id);
+      state.modalItem = item; state.modalQty = 1; state.selectedVariantIdx = 0;
+      state.selectedFlavor = item.flavors ? item.flavors[0] : '';
+      state.selectedFlavor2 = item.flavors ? (item.flavors[1] || item.flavors[0]) : '';
+      state.selectedSugar = '100%';
+      document.getElementById('modalCategory').textContent = item.category;
+      document.getElementById('modalTitle').textContent = item.name;
+      document.getElementById('modalDesc').textContent = item.desc || 'Freshly prepared upon order at LaLuna Grill + Cafe.';
+      document.getElementById('modalStar').classList.toggle('hidden', !item.bestseller);
+      renderModalOptions(); updateModalPrice(); openModal('itemModal');
+    }
+
+    function renderModalOptions() {
+      const item = state.modalItem;
+      const is12Pcs = item.variants && item.variants[state.selectedVariantIdx]?.label.includes('12');
+      let html = '';
+
+      if (item.variants) {
+        html += `<div><label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-2">Choose Option</label><div class="grid grid-cols-2 gap-2">
+          ${item.variants.map((v, idx) => `<button onclick="selectVariant(${idx})" class="p-3 rounded-xl border text-sm font-semibold flex justify-between items-center transition active:scale-95 ${state.selectedVariantIdx === idx ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}"><span>${v.label}</span><span class="text-luna-orangeLight">₱${v.price}</span></button>`).join('')}
+        </div></div>`;
+      }
+
+      if (item.flavors) {
+        if (is12Pcs) {
+          html += `
+            <div class="animate-card">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-2">Flavor 1 (6 pcs)</label>
+              <div class="flex flex-wrap gap-2">
+                ${item.flavors.map(fl => `<button onclick="selectFlavor('${fl}')" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition active:scale-95 ${state.selectedFlavor === fl ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}">${fl}</button>`).join('')}
+              </div>
+            </div>
+            <div class="animate-card">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-2">Flavor 2 (6 pcs)</label>
+              <div class="flex flex-wrap gap-2">
+                ${item.flavors.map(fl => `<button onclick="selectFlavor2('${fl}')" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition active:scale-95 ${state.selectedFlavor2 === fl ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}">${fl}</button>`).join('')}
+              </div>
+            </div>`;
+        } else {
+          html += `<div><label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-2">Choose Wing Flavor</label><div class="flex flex-wrap gap-2">
+            ${item.flavors.map(fl => `<button onclick="selectFlavor('${fl}')" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition active:scale-95 ${state.selectedFlavor === fl ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}">${fl}</button>`).join('')}
+          </div></div>`;
+        }
+      }
+
+      if (item.sugar) {
+        html += `<div><label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-2">Sugar Level</label><div class="grid grid-cols-4 gap-2">
+          ${['25%', '50%', '75%', '100%'].map(lvl => `<button onclick="selectSugar('${lvl}')" class="py-2 rounded-xl border text-xs font-semibold transition active:scale-95 ${state.selectedSugar === lvl ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}">${lvl}</button>`).join('')}
+        </div></div>`;
+      }
+
+      html += `<div><label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block mb-2">Special Instructions (Optional)</label><input id="itemNotes" type="text" placeholder="e.g. Less ice, extra calamansi..." class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>`;
+      document.getElementById('modalOptions').innerHTML = html;
+    }
+
+    function selectVariant(idx) { state.selectedVariantIdx = idx; renderModalOptions(); updateModalPrice(); }
+    function selectFlavor(fl) { state.selectedFlavor = fl; renderModalOptions(); }
+    function selectFlavor2(fl) { state.selectedFlavor2 = fl; renderModalOptions(); }
+    function selectSugar(lvl) { state.selectedSugar = lvl; renderModalOptions(); }
+    function adjustModalQty(delta) { state.modalQty = Math.max(1, state.modalQty + delta); updateModalPrice(); }
+    function updateModalPrice() {
+      const unit = state.modalItem.variants ? state.modalItem.variants[state.selectedVariantIdx].price : state.modalItem.price;
+      document.getElementById('modalQty').textContent = state.modalQty;
+      document.getElementById('modalPrice').textContent = `₱${unit * state.modalQty}`;
+    }
+
+    function confirmAddToCart() {
+      const item = state.modalItem;
+      const variant = item.variants ? item.variants[state.selectedVariantIdx] : null;
+      const is12Pcs = variant && variant.label.includes('12');
+      const unitPrice = variant ? variant.price : item.price;
+      const notes = document.getElementById('itemNotes')?.value.trim() || '';
+      let details = [];
+      if (variant) details.push(variant.label);
+      if (item.flavors) {
+        if (is12Pcs) {
+          details.push(state.selectedFlavor === state.selectedFlavor2 ? `${state.selectedFlavor} (All 12 pcs)` : `${state.selectedFlavor} + ${state.selectedFlavor2}`);
+        } else { details.push(state.selectedFlavor); }
+      }
+      if (item.sugar) details.push(`Sugar: ${state.selectedSugar}`);
+      if (notes) details.push(`Note: ${notes}`);
+
+      state.cart.push({ cartId: Date.now() + Math.random(), name: item.name, unitPrice, qty: state.modalQty, details: details.join(' • ') });
+      closeModal('itemModal'); updateCartUI(); popCartIcon();
+      showToast(`Added ${state.modalQty}x ${item.name}`);
+    }
+
+    // ORDER MODES & CART
+    function setOrderMode(mode) {
+      state.orderMode = mode;
+      ['dinein', 'pickup', 'delivery'].forEach(m => {
+        const active = m === mode;
+        document.getElementById('mode' + m.charAt(0).toUpperCase() + m.slice(1)).className = `px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 active:scale-95 whitespace-nowrap ${active ? 'bg-luna-orange text-white shadow' : 'text-zinc-400 hover:text-white'}`;
+        document.getElementById('cartMode' + m.charAt(0).toUpperCase() + m.slice(1)).className = `py-1.5 rounded-lg text-[11px] font-bold transition ${active ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      });
+      document.getElementById('dineinFields').classList.toggle('hidden', mode !== 'dinein');
+      document.getElementById('pickupFields').classList.toggle('hidden', mode !== 'pickup');
+      document.getElementById('deliveryFields').classList.toggle('hidden', mode !== 'delivery');
+      const banner = document.getElementById('modeBanner'), modeLabel = document.getElementById('cartModeLabel'), cashBtn = document.getElementById('cashPayBtn');
+      if (mode === 'dinein') {
+        banner.innerHTML = `<span>🍽️ <strong class="text-white">Advance Dine-in:</strong> Reserve your table & pre-order so your food is served fresh when you arrive!</span><span class="text-emerald-400 font-semibold">No Delivery Fee</span>`;
+        modeLabel.textContent = '🍽️ Advance Dine-in Reservation'; cashBtn.textContent = 'Pay at Table';
+      } else if (mode === 'pickup') {
+        banner.innerHTML = `<span>🛍️ <strong class="text-white">Self Pick-up:</strong> Order ahead and skip the counter line at LaLuna Grill + Cafe.</span><span class="text-emerald-400 font-semibold">Ready in 15–25 mins</span>`;
+        modeLabel.textContent = '🛍️ Self Pick-up Mode'; cashBtn.textContent = 'Pay at Counter';
+      } else {
+        banner.innerHTML = `<span>📍 Standard Delivery Fee: <strong class="text-white">₱50</strong> • <span class="text-emerald-400 font-semibold">FREE delivery on orders ₱500+</span></span><span class="text-zinc-400">Est. time: 25–40 mins</span>`;
+        modeLabel.textContent = '🛵 Delivery Mode'; cashBtn.textContent = 'Cash (COD)';
+      }
+      updateCartUI();
+    }
+
+    function setPickupType(type) {
+      state.pickupType = type; const isAsap = type === 'asap';
+      document.getElementById('pickupAsapBtn').className = `py-2 rounded-xl text-xs font-bold border transition ${isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupSchedBtn').className = `py-2 rounded-xl text-xs font-bold border transition ${!isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupTimeBox').classList.toggle('hidden', isAsap);
+    }
+
+    function updateCartUI() {
+      const totalItems = state.cart.reduce((s, i) => s + i.qty, 0);
+      const subtotal = state.cart.reduce((s, i) => s + (i.unitPrice * i.qty), 0);
+      const deliveryFee = (state.orderMode === 'delivery' && subtotal > 0) ? (subtotal >= 500 ? 0 : 50) : 0;
+      const grandTotal = subtotal + deliveryFee;
+
+      document.getElementById('cartBadge').textContent = totalItems;
+      document.getElementById('cartBadge').classList.toggle('hidden', totalItems === 0);
+      document.getElementById('floatingCartBar').classList.toggle('hidden', totalItems === 0);
+      document.getElementById('floatCount').textContent = totalItems;
+      document.getElementById('floatTotal').textContent = `₱${grandTotal}`;
+
+      const list = document.getElementById('cartItemsList');
+      if (totalItems === 0) {
+        list.innerHTML = `<div class="text-center py-12 text-zinc-500 text-sm">Your cart is empty.<br>Tap any item from the menu to start ordering!</div>`;
+        document.getElementById('checkoutForm').classList.add('hidden');
+        document.getElementById('cartFooter').classList.add('hidden');
+      } else {
+        list.innerHTML = state.cart.map((item, idx) => `
+          <div class="bg-zinc-900 border border-luna-border rounded-xl p-3 flex justify-between items-center gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-sm text-white truncate">${item.name}</div>
+              ${item.details ? `<div class="text-[11px] text-zinc-400 truncate">${item.details}</div>` : ''}
+              <div class="text-xs font-bold text-luna-orangeLight mt-1">₱${item.unitPrice * item.qty}</div>
+            </div>
+            <div class="flex items-center bg-luna-card border border-luna-border rounded-lg">
+              <button onclick="updateCartQty(${idx}, -1)" class="px-2.5 py-1 text-zinc-400 hover:text-white font-bold active:scale-90 transition">−</button>
+              <span class="px-1.5 text-xs font-bold text-white">${item.qty}</span>
+              <button onclick="updateCartQty(${idx}, 1)" class="px-2.5 py-1 text-zinc-400 hover:text-white font-bold active:scale-90 transition">+</button>
+            </div>
+          </div>`).join('');
+        document.getElementById('checkoutForm').classList.remove('hidden');
+        document.getElementById('cartFooter').classList.remove('hidden');
+      }
+      document.getElementById('sumSubtotal').textContent = `₱${subtotal}`;
+      document.getElementById('sumDeliveryRow').classList.toggle('hidden', state.orderMode !== 'delivery');
+      document.getElementById('sumDelivery').innerHTML = deliveryFee === 0 ? '<span class="text-emerald-400 font-bold">FREE</span>' : `₱${deliveryFee}`;
+      document.getElementById('sumTotal').textContent = `₱${grandTotal}`;
+    }
+
+    function updateCartQty(idx, delta) {
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+      updateCartUI();
+    }
+
+    function selectPayment(method) {
+      state.paymentMethod = method;
+      document.querySelectorAll('.pay-btn').forEach(btn => {
+        const active = btn.dataset.pay === method;
+        btn.className = `pay-btn py-2 rounded-xl text-xs font-bold border transition active:scale-95 ${active ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-zinc-900 text-zinc-400'}`;
+      });
+    }
+
+    function formatTime12h(t) {
+      if (!t) return '';
+      const [h, m] = t.split(':'); const hr = parseInt(h, 10);
+      return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`;
+    }
+
+    async function sendOrderToMessenger() {
+      const name = document.getElementById('custName').value.trim(), phone = document.getElementById('custPhone').value.trim();
+      if (!name || !phone) { alert('Please enter your Full Name and Mobile Number.'); return; }
+
+      let modeHeader = '', modeDetails = '';
+      if (state.orderMode === 'dinein') {
+        const dDate = document.getElementById('dineDate').value, dTime = document.getElementById('dineTime').value, dPax = document.getElementById('dinePax').value, dSeat = document.getElementById('dineSeating').value;
+        if (!dDate || !dTime || !dPax) { alert('Please select Arrival Date, Time, and Guests.'); return; }
+        modeHeader = '🍽️ ADVANCE DINE-IN'; modeDetails = `📅 Date: ${dDate}\n⏰ Arrival Time: ${formatTime12h(dTime)}\n👥 Guests: ${dPax} pax\n🪑 Seating: ${dSeat}`;
+      } else if (state.orderMode === 'pickup') {
+        let pTimeText = 'ASAP (15–20 mins)';
+        if (state.pickupType === 'scheduled') {
+          const pTime = document.getElementById('pickupTime').value;
+          if (!pTime) { alert('Please select your Preferred Pick-up Time.'); return; }
+          pTimeText = formatTime12h(pTime);
+        }
+        modeHeader = '🛍️ SELF PICK-UP'; modeDetails = `⏰ Pick-up Time: ${pTimeText}`;
+      } else {
+        const address = document.getElementById('custAddress').value.trim(), notes = document.getElementById('deliveryNotes').value.trim();
+        if (!address) { alert('Please enter your Complete Delivery Address & Landmark.'); return; }
+        modeHeader = '🛵 DELIVERY'; modeDetails = `📍 Address: ${address}${notes ? `\n📝 Rider Notes: ${notes}` : ''}`;
+      }
+
+      const ref = '#LL-' + Math.floor(1000 + Math.random() * 9000);
+      const subtotal = state.cart.reduce((s, i) => s + (i.unitPrice * i.qty), 0);
+      const deliveryFee = (state.orderMode === 'delivery' && subtotal < 500) ? 50 : 0;
+      const grandTotal = subtotal + deliveryFee;
+      const itemsLines = state.cart.map(i => `• ${i.qty}x ${i.name} — ₱${i.unitPrice * i.qty}${i.details ? `\n   (${i.details})` : ''}`).join('\n');
+      const paymentLabel = state.paymentMethod === 'Cash' ? document.getElementById('cashPayBtn').textContent : state.paymentMethod;
+      const loyaltyLine = state.member ? `\n🎟️ Stampee Member: ${state.member.memberId} (${state.member.phone})` : '';
+
+      const orderMessage =
+`🔥 LALUNA GRILL + CAFE — NEW ORDER 🔥
+Ref: ${ref}
+Type: ${modeHeader}
+
+👤 Customer: ${name}
+📱 Mobile: ${phone}${loyaltyLine}
+${modeDetails}
+
+📋 ORDER ITEMS:
+${itemsLines}
+
+💰 SUMMARY:
+Subtotal: ₱${subtotal}${state.orderMode === 'delivery' ? `\nDelivery Fee: ${deliveryFee === 0 ? 'FREE' : '₱' + deliveryFee}` : ''}
+TOTAL: ₱${grandTotal}
+💳 Payment: ${paymentLabel}`;
+
+      if (isFirebaseLive) {
+        try {
+          await addDoc(collection(db, 'orders'), {
+            ref, mode: state.orderMode, name, phone, uid: state.user?.uid || null,
+            memberId: state.member?.memberId || null, items: state.cart,
+            total: grandTotal, payment: paymentLabel, createdAt: serverTimestamp()
+          });
+        } catch (err) { console.warn('Order save error:', err); }
+      }
+
+      state.lastOrderText = orderMessage;
+      state.lastMessengerUrl = `https://m.me/${FB_PAGE_USERNAME}?text=${encodeURIComponent(orderMessage)}`;
+      if (navigator.clipboard) navigator.clipboard.writeText(orderMessage).catch(() => {});
+      window.open(state.lastMessengerUrl, '_blank');
+
+      document.getElementById('orderRef').textContent = ref;
+      document.getElementById('orderSlipPreview').textContent = orderMessage;
+      state.cart = []; updateCartUI(); closeModal('cartModal'); openModal('successModal');
+    }
+
+    function copyLastOrder() {
+      if (!state.lastOrderText) return;
+      navigator.clipboard.writeText(state.lastOrderText).then(() => {
+        const btn = document.getElementById('copySlipBtn'); btn.textContent = '✓ Copied!';
+        setTimeout(() => btn.textContent = '📋 Copy Order Slip', 2000);
+      });
+    }
+    function reopenMessenger() { if (state.lastMessengerUrl) window.open(state.lastMessengerUrl, '_blank'); }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function openCart() { updateCartUI(); openModal('cartModal'); }
+
+    Object.assign(window, {
+      openAuthModal, switchAuthTab, handleEmailAuth, handleGoogleAuth, handleSignOut,
+      openInstallModal, triggerNativeInstall, openLoyaltyModal, switchLoyaltyTab,
+      handleLoyaltySignup, editLoyaltyProfile, setOrderMode, setPickupType, setCategory,
+      renderMenu, quickAddItem, openItemModal, selectVariant, selectFlavor, selectFlavor2,
+      selectSugar, adjustModalQty, confirmAddToCart, openCart, updateCartQty, selectPayment,
+      sendOrderToMessenger, copyLastOrder, reopenMessenger, openModal, closeModal
+    });
+
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('dineDate').value = today;
+    document.getElementById('dineDate').min = today;
+    syncAuthUI(); syncLoyaltyUI(); setOrderMode('delivery'); renderCategories(); renderMenu();
+  </script>
+</body>
+</html>

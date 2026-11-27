@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile and synced LaLuna x Stampee digital loyalty card details.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "name": {
+          "type": "string",
+          "description": "Customer full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Customer email address."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer mobile number."
+        },
+        "loyaltyMemberId": {
+          "type": "string",
+          "description": "Optional LaLuna x Stampee member ID (e.g., LL-1234)."
+        },
+        "loyaltyName": {
+          "type": "string",
+          "description": "Optional registered loyalty member name."
+        },
+        "loyaltyPhone": {
+          "type": "string",
+          "description": "Optional registered loyalty mobile number."
+        },
+        "loyaltyCardUrl": {
+          "type": "string",
+          "description": "Optional personal Stampee card URL."
+        },
+        "loyaltyActive": {
+          "type": "boolean",
+          "description": "Whether the customer has pinned their loyalty card to the dashboard."
+        },
+        "loyaltyPoints": {
+          "type": "integer",
+          "description": "Current loyalty points balance towards a free drink (10 points = 1 free drink)."
+        },
+        "totalPointsEarned": {
+          "type": "integer",
+          "description": "Lifetime cumulative loyalty points earned across orders and counter stamps."
+        },
+        "freeDrinksRedeemed": {
+          "type": "integer",
+          "description": "Total number of free drink rewards redeemed by this customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "email",
+        "phone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CafeOrder": {
+      "title": "CafeOrder",
+      "description": "A customer order placed for Dine-in, Pick-up, or Delivery at LaLuna Grill + Cafe.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the ordering customer."
+        },
+        "orderRef": {
+          "type": "string",
+          "description": "Human-readable order reference code (e.g., #LL-4821)."
+        },
+        "orderMode": {
+          "type": "string",
+          "enum": ["dinein", "pickup", "delivery"],
+          "description": "Fulfillment mode."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer name on the order slip."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer mobile number on the order slip."
+        },
+        "memberId": {
+          "type": "string",
+          "description": "Optional attached LaLuna loyalty member ID."
+        },
+        "modeDetails": {
+          "type": "string",
+          "description": "Formatted reservation, pickup time, or delivery address details."
+        },
+        "itemsSummary": {
+          "type": "string",
+          "description": "Formatted list of ordered items and customizations."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total quantity of items in the order."
+        },
+        "subtotal": {
+          "type": "integer",
+          "description": "Order subtotal in Philippine Pesos."
+        },
+        "deliveryFee": {
+          "type": "integer",
+          "description": "Delivery fee in Philippine Pesos (0 for Dine-in, Pick-up, or orders >= 500)."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Grand total in Philippine Pesos (subtotal + deliveryFee)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Selected payment method label."
+        },
+        "orderSlip": {
+          "type": "string",
+          "description": "Complete formatted Messenger order slip."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "completed", "cancelled"],
+          "description": "Lifecycle status of the order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "orderRef",
+        "orderMode",
+        "customerName",
+        "customerPhone",
+        "modeDetails",
+        "itemsSummary",
+        "itemCount",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "paymentMethod",
+        "orderSlip",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user customer profile and LaLuna x Stampee digital loyalty card record."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CafeOrder" },
+      "description": "Per-user order history subcollection containing placed LaLuna Grill + Cafe orders."
+    }
+  }
+}
