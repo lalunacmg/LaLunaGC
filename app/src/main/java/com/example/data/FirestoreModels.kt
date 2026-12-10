@@ -42,6 +42,85 @@ data class UserProfile(
         }
 }
 
+enum class OrderStatus(
+    val wireValue: String,
+    val stepIndex: Int
+) {
+    PENDING("pending", 0),
+    CONFIRMED("confirmed", 1),
+    READY("ready", 2),
+    COMPLETED("completed", 3),
+    CANCELLED("cancelled", -1);
+
+    val isActiveTracking: Boolean
+        get() = this == PENDING || this == CONFIRMED || this == READY
+
+    val isTerminal: Boolean
+        get() = this == COMPLETED || this == CANCELLED
+
+    fun displayLabel(mode: OrderMode): String = when (this) {
+        PENDING -> "Pending"
+        CONFIRMED -> "Confirmed"
+        READY -> when (mode) {
+            OrderMode.PICKUP -> "Ready for Pickup"
+            OrderMode.DELIVERY -> "Out for Delivery"
+            OrderMode.DINE_IN -> "Ready to Serve"
+        }
+        COMPLETED -> "Completed"
+        CANCELLED -> "Cancelled"
+    }
+
+    fun shortReadyStepLabel(mode: OrderMode): String = when (mode) {
+        OrderMode.PICKUP -> "Ready for\nPickup"
+        OrderMode.DELIVERY -> "Out for\nDelivery"
+        OrderMode.DINE_IN -> "Ready to\nServe"
+    }
+
+    fun staffUpdateMessage(mode: OrderMode): String = when (this) {
+        PENDING -> if (mode == OrderMode.DELIVERY) {
+            "Sent via Messenger — waiting for Cafe staff to receive & confirm (20–30 mins prep once confirmed)."
+        } else {
+            "Order sent to LaLuna counter — waiting for staff confirmation…"
+        }
+        CONFIRMED -> if (mode == OrderMode.DELIVERY) {
+            "Received through Messenger! Preparing your order — usually takes 20–30 mins before Out for Delivery."
+        } else {
+            "Cafe staff confirmed! Kitchen & barista are preparing your order."
+        }
+        READY -> when (mode) {
+            OrderMode.PICKUP -> "Your order is freshly packed & ready for pickup at the counter!"
+            OrderMode.DELIVERY -> "Your order is Out for Delivery! Rider is on the way to your location."
+            OrderMode.DINE_IN -> "Your order is freshly prepared & ready at your table!"
+        }
+        COMPLETED -> "Order received — thank you for choosing LaLuna Grill + Cafe!"
+        CANCELLED -> "This order has been cancelled."
+    }
+
+    fun nextSimulatedStaffStatus(): OrderStatus? = when (this) {
+        PENDING -> CONFIRMED
+        CONFIRMED -> READY
+        else -> null
+    }
+
+    fun canTransitionTo(target: OrderStatus): Boolean = when (this) {
+        PENDING -> target == CONFIRMED || target == READY || target == COMPLETED || target == CANCELLED
+        CONFIRMED -> target == READY || target == COMPLETED || target == CANCELLED
+        READY -> target == COMPLETED || target == CANCELLED
+        COMPLETED, CANCELLED -> false
+    }
+
+    companion object {
+        fun fromWire(raw: String?): OrderStatus = when (raw?.trim()?.lowercase()) {
+            "pending", "sent", "", null -> PENDING
+            "confirmed" -> CONFIRMED
+            "ready" -> READY
+            "completed" -> COMPLETED
+            "cancelled" -> CANCELLED
+            else -> PENDING
+        }
+    }
+}
+
 @Keep
 @IgnoreExtraProperties
 data class CafeOrder(
@@ -60,10 +139,12 @@ data class CafeOrder(
     val total: Long = 0L,
     val paymentMethod: String = "GCash",
     val orderSlip: String = "",
-    val status: String = "sent",
+    val status: String = OrderStatus.PENDING.wireValue,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun resolvedOrderMode(): OrderMode =
         OrderMode.entries.firstOrNull { it.wireValue == orderMode } ?: OrderMode.DELIVERY
+
+    fun resolvedStatus(): OrderStatus = OrderStatus.fromWire(status)
 }

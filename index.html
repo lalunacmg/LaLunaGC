@@ -1,0 +1,2984 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LaLuna Grill + Cafe | Order & Rewards App</title>
+
+  <!-- PWA & iOS / Android Installable App Meta Tags (relative paths for GitHub Pages) -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f0f11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LaLuna Cafe" />
+  <link rel="icon" type="image/png" href="./assets/laluna_logo_horizontal.png" />
+  <link rel="apple-touch-icon" href="./assets/laluna_logo_horizontal.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Outfit', 'sans-serif'] },
+          colors: {
+            luna: {
+              bg: '#0f0f11',
+              card: '#18181c',
+              border: '#27272e',
+              orange: '#ea580c',
+              orangeLight: '#f97316',
+              gold: '#fbbf24',
+              green: '#228b45',
+              red: '#dc2626',
+              messenger: '#0084FF'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    body { background-color: #0f0f11; color: #f4f4f5; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass { background: rgba(15, 15, 17, 0.88); backdrop-filter: blur(14px); }
+    .glow-orange { box-shadow: 0 0 24px rgba(234, 88, 12, 0.34); }
+    .glow-gold { box-shadow: 0 0 24px rgba(251, 191, 36, 0.34); }
+    .glow-messenger { box-shadow: 0 0 24px rgba(0, 132, 255, 0.35); }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.94) translateY(14px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    @keyframes cartPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.32); }
+      100% { transform: scale(1); }
+    }
+    @keyframes ambientPulse {
+      0%, 100% { opacity: 0.35; transform: scale(1); }
+      50% { opacity: 0.62; transform: scale(1.08); }
+    }
+    @keyframes stampPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    }
+    .animate-card { animation: fadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .animate-modal { animation: modalPop 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .animate-drawer { animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .animate-pop { animation: cartPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .animate-ambient { animation: ambientPulse 6s ease-in-out infinite; }
+    .animate-stamp-next { animation: stampPulse 2s ease-in-out infinite; }
+
+    #toast {
+      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+      transform: translate(-50%, -140%);
+      opacity: 0;
+    }
+    #toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-28">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-4 left-1/2 z-[70] pointer-events-none px-4 py-2.5 rounded-full bg-zinc-900/95 border border-luna-orange/70 shadow-2xl flex items-center gap-2 text-xs font-extrabold text-white whitespace-nowrap">
+    <span class="w-5 h-5 rounded-full bg-luna-green text-white flex items-center justify-center text-[10px]">✓</span>
+    <span id="toastText">Added to order!</span>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 glass border-b border-luna-border">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+
+      <!-- Official Horizontal LaLuna Logo (Moon + Flame on Left) -->
+      <button type="button" onclick="window.scrollTo({top:0, behavior:'smooth'})" class="flex items-center select-none shrink-0 transition active:scale-95 focus:outline-none" aria-label="LaLuna Grill + Cafe">
+        <img src="./assets/laluna_logo_horizontal.png" alt="LaLuna Grill + Cafe" class="h-10 sm:h-12 w-auto object-contain" onerror="this.style.display='none'; document.getElementById('logoFallback').classList.remove('hidden');" />
+        <span id="logoFallback" class="hidden text-lg font-black tracking-tight">
+          <span class="text-emerald-500">la</span><span class="text-luna-orangeLight">Luna</span>
+          <span class="text-[10px] font-extrabold text-red-500 tracking-widest ml-1">GRILL+CAFE</span>
+        </span>
+      </button>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button type="button" onclick="openHistoryModal()" class="relative flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-border hover:border-zinc-500 transition active:scale-95 text-xs font-extrabold text-zinc-200" title="Live Order Tracker & History">
+          <span id="headerOrdersLiveDot" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>🧾</span>
+          <span class="hidden sm:inline">Orders</span>
+          <span id="headerOrdersCount" class="hidden px-1.5 py-0.2 rounded-full bg-zinc-800 text-[10px] text-luna-orangeLight font-black">0</span>
+        </button>
+
+        <button type="button" onclick="openLoyaltyModal()" id="headerLoyaltyBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-orange/60 hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white">
+          <span class="text-luna-gold">★</span>
+          <span id="headerPointsBadge" class="text-luna-gold font-black">Rewards</span>
+        </button>
+
+        <button type="button" onclick="openProfileModal()" id="headerAuthBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-border hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white">
+          <span id="headerAuthIcon">🌙</span>
+          <span id="headerAuthLabel" class="max-w-[78px] truncate">Guest</span>
+        </button>
+
+        <button type="button" onclick="openCart()" id="headerCartBtn" class="relative p-2.5 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white transition active:scale-90 glow-orange" aria-label="Open Cart">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+          </svg>
+          <span id="cartBadge" class="hidden absolute -top-1.5 -right-1.5 bg-luna-green text-white text-[11px] font-black w-5 h-5 rounded-full flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MOBILE APP INSTALL BANNER -->
+  <div id="mobileInstallBanner" class="sm:hidden max-w-5xl mx-auto px-4 pt-3 animate-card">
+    <div class="rounded-xl bg-zinc-900 border border-luna-border px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+      <span class="text-zinc-300">📲 Get the <strong class="text-white font-extrabold">LaLuna App</strong> for <strong class="text-luna-orangeLight font-extrabold">iOS & Android</strong></span>
+      <button type="button" onclick="openInstallModal()" class="px-3 py-1 rounded-lg bg-luna-orange text-white font-extrabold shrink-0 active:scale-95 transition">Install</button>
+    </div>
+  </div>
+
+  <!-- HERO + 3-WAY ORDER MODE + VISUAL LOYALTY CARD -->
+  <section class="max-w-5xl mx-auto px-4 pt-4 pb-3 space-y-3.5">
+
+    <!-- HERO BANNER -->
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-zinc-900 via-[#1f140d] to-zinc-900 border border-luna-border p-5 sm:p-6 animate-card">
+      <div class="pointer-events-none absolute -top-16 -right-16 w-60 h-60 rounded-full bg-luna-orange/20 blur-3xl animate-ambient"></div>
+      <div class="pointer-events-none absolute -bottom-20 -left-16 w-52 h-52 rounded-full bg-luna-green/15 blur-3xl animate-ambient"></div>
+
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span id="heroOpenStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-red-500/15 text-red-400 border border-red-500/40">
+              <span id="heroOpenStatusDot" class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+              <span id="heroOpenStatusText">CLOSED • 11AM–9PM</span>
+            </span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-zinc-800/90 text-zinc-200 border border-luna-border">
+              ⚡ GUEST ORDERING ENABLED
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+            Craving <span class="text-luna-orangeLight font-black">GRILL</span> &amp; <span class="text-luna-gold font-black">CRAFT COFFEE</span>?
+          </h1>
+          <p class="text-sm text-zinc-300 mt-1.5">
+            Order ahead for <strong class="text-white font-extrabold">Dine-in</strong>, <strong class="text-white font-extrabold">Pick-up</strong>, or <strong class="text-white font-extrabold">Delivery</strong> — <strong class="text-emerald-400 font-extrabold">Cafe staff</strong> updates your <strong class="text-luna-gold font-extrabold">Stampee Loyalty Card</strong> upon confirmation!
+          </p>
+        </div>
+
+        <div class="bg-black/60 p-1 rounded-xl border border-luna-border grid grid-cols-3 gap-1 w-full lg:w-auto shrink-0">
+          <button type="button" id="modeDinein" onclick="setOrderMode('dinein')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 text-zinc-400 hover:text-white whitespace-nowrap">🍽️ Dine-in</button>
+          <button type="button" id="modePickup" onclick="setOrderMode('pickup')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 text-zinc-400 hover:text-white whitespace-nowrap">🛍️ Pick-up</button>
+          <button type="button" id="modeDelivery" onclick="setOrderMode('delivery')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 bg-luna-orange text-white whitespace-nowrap">🛵 Delivery</button>
+        </div>
+      </div>
+
+      <div id="modeBanner" class="relative z-10 mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300"></div>
+    </div>
+  </section>
+
+  <!-- SEARCH & CATEGORY TABS -->
+  <section class="sticky top-[60px] sm:top-[68px] z-30 glass border-b border-luna-border py-3">
+    <div class="max-w-5xl mx-auto px-4 space-y-3">
+      <div class="relative">
+        <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="searchInput" type="text" oninput="renderMenu()" placeholder="Search Sisig, Spanish Latte, Wings, Halo-Halo..." class="w-full bg-luna-card border border-luna-border rounded-xl pl-10 pr-4 py-2.5 text-sm font-medium text-white placeholder-zinc-500 focus:outline-none focus:border-luna-orange focus:ring-1 focus:ring-luna-orange/40 transition">
+      </div>
+      <div id="categoryTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </div>
+  </section>
+
+  <!-- MENU GRID -->
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <div id="menuContainer" class="space-y-8"></div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="max-w-5xl mx-auto px-4 pt-8 pb-6 mt-6 border-t border-luna-border text-center space-y-3">
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <a href="https://www.facebook.com/laluna.cmg" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-card hover:bg-zinc-800 border border-luna-border text-xs font-extrabold text-zinc-200 hover:text-white transition active:scale-95">
+        <svg class="w-4 h-4 fill-current text-blue-500" viewBox="0 0 24 24"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
+        Facebook Page
+      </a>
+      <a href="https://m.me/laluna.cmg" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-messenger/15 hover:bg-luna-messenger/25 border border-luna-messenger/35 text-xs font-extrabold text-blue-400 transition active:scale-95">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.91.25 1.87.38 2.88.38 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.98 7.45l-2.93 4.65c-.47.74-1.47.92-2.16.39l-2.33-1.75a.6.6 0 00-.72 0l-3.15 2.39c-.42.32-.97-.18-.69-.63l2.93-4.65c.47-.74 1.47-.92 2.16-.39l2.33 1.75a.6.6 0 00.72 0l3.15-2.39c.42-.32.97.18.69.63z"/></svg>
+        Message LaLuna
+      </a>
+      <button type="button" onclick="openInstallModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-card hover:bg-zinc-800 border border-luna-border text-xs font-extrabold text-zinc-200 hover:text-white transition active:scale-95">
+        📲 Install App
+      </button>
+    </div>
+    <p class="text-[11px] text-zinc-500 font-medium">© 2026 <strong class="text-zinc-300 font-bold">LaLuna Grill + Cafe</strong> • Digital Loyalty Powered by <strong class="text-zinc-300 font-bold">Stampee</strong></p>
+  </footer>
+
+  <!-- FLOATING CART BAR -->
+  <div id="floatingCartBar" class="hidden fixed bottom-4 left-4 right-4 max-w-xl mx-auto z-40 animate-modal">
+    <button type="button" onclick="openCart()" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white rounded-2xl p-4 shadow-2xl glow-orange flex items-center justify-between transition transform active:scale-[0.97]">
+      <div class="flex items-center gap-3">
+        <span id="floatCount" class="bg-black/30 px-2.5 py-1 rounded-lg text-sm font-black">0</span>
+        <div class="text-left">
+          <div class="font-black text-sm sm:text-base leading-tight">REVIEW ORDER</div>
+          <div id="floatPtsPreview" class="text-[11px] font-bold text-amber-100">Staff stamps Stampee card on confirmation</div>
+        </div>
+      </div>
+      <span id="floatTotal" class="font-black text-base sm:text-lg">₱0</span>
+    </button>
+  </div>
+
+  <!-- GUEST / MEMBER PROFILE MODAL -->
+  <div id="profileModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl overflow-hidden max-h-[90vh] flex flex-col animate-modal">
+      <div class="px-5 py-4 border-b border-luna-border flex items-center justify-between bg-zinc-900/80 shrink-0">
+        <div>
+          <div class="text-[11px] font-black uppercase tracking-widest text-luna-orangeLight">LALUNA PROFILE</div>
+          <h2 class="text-base font-black text-white">Guest &amp; Member Details</h2>
+        </div>
+        <button type="button" onclick="closeModal('profileModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+
+      <form onsubmit="saveGuestProfile(event)" class="p-5 space-y-4 overflow-y-auto">
+        <div class="p-3.5 rounded-2xl bg-luna-green/10 border border-luna-green/35 text-xs text-zinc-300 leading-relaxed">
+          <strong class="text-emerald-400 font-extrabold">GUEST ACCESS ACTIVE:</strong> No login required! Save your name &amp; mobile below to auto-fill checkouts and personalize your <strong class="text-white font-extrabold">Free Drink Loyalty Card</strong>.
+        </div>
+        <div>
+          <label class="text-[11px] text-zinc-400 font-extrabold uppercase tracking-wider block mb-1">Full Name</label>
+          <input id="profNameInput" type="text" placeholder="e.g. Juan Dela Cruz" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+        </div>
+        <div>
+          <label class="text-[11px] text-zinc-400 font-extrabold uppercase tracking-wider block mb-1">Mobile Number</label>
+          <input id="profPhoneInput" type="tel" placeholder="e.g. 0917 123 4567" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+        </div>
+        <button type="submit" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white font-black py-3 rounded-xl transition active:scale-[0.98] glow-orange">
+          SAVE MY PROFILE
+        </button>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeModal('profileModal'); openLoyaltyModal();" class="py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-luna-orange/40 text-luna-orangeLight text-xs font-extrabold transition">★ Loyalty Card</button>
+          <button type="button" onclick="closeModal('profileModal'); openHistoryModal();" class="py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-luna-border text-zinc-200 text-xs font-extrabold transition">🧾 Order History</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- INSTALL APP MODAL (iOS & ANDROID) -->
+  <div id="installModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-sm rounded-3xl p-6 space-y-4 text-center animate-modal">
+      <div class="w-14 h-14 rounded-2xl bg-luna-orange/20 border border-luna-orange/50 flex items-center justify-center text-2xl mx-auto">📲</div>
+      <div>
+        <h3 class="text-lg font-black text-white">Install LaLuna App</h3>
+        <p class="text-xs text-zinc-400 mt-1">Add <strong class="text-white font-bold">LaLuna Grill + Cafe</strong> to your Home Screen for instant <strong class="text-luna-orangeLight font-bold">1-tap ordering</strong>.</p>
+      </div>
+      <div id="androidInstallBox" class="hidden">
+        <button type="button" onclick="triggerNativeInstall()" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white font-black text-sm transition active:scale-95 glow-orange">INSTALL NOW</button>
+      </div>
+      <div class="bg-zinc-900 border border-luna-border rounded-2xl p-4 text-left text-xs text-zinc-300 space-y-2.5">
+        <div class="font-black text-white">🍎 For iPhone / iPad (Safari):</div>
+        <p>1. Tap the <strong class="text-white font-extrabold">Share</strong> icon (⬆️) at the bottom of Safari.</p>
+        <p>2. Scroll down and tap <strong class="text-luna-orangeLight font-extrabold">"Add to Home Screen"</strong>.</p>
+        <div class="font-black text-white pt-2 border-t border-luna-border">🤖 For Android (Chrome):</div>
+        <p>1. Tap the <strong class="text-white font-extrabold">⋮ Menu</strong> icon at the top right.</p>
+        <p>2. Tap <strong class="text-luna-orangeLight font-extrabold">"Install App"</strong> or <strong class="text-luna-orangeLight font-extrabold">"Add to Home screen"</strong>.</p>
+      </div>
+      <button type="button" onclick="closeModal('installModal')" class="w-full py-2.5 rounded-xl border border-luna-border text-zinc-300 hover:text-white text-xs font-extrabold">Close</button>
+    </div>
+  </div>
+
+  <!-- ITEM CUSTOMIZATION MODAL -->
+  <div id="itemModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-luna-card border border-luna-border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden max-h-[90vh] flex flex-col animate-modal">
+      <div class="p-5 border-b border-luna-border flex justify-between items-start shrink-0">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="modalCategory" class="text-[11px] font-black uppercase tracking-wider text-luna-orangeLight"></span>
+            <span id="modalStar" class="hidden text-[11px] bg-amber-500/20 text-luna-gold border border-amber-500/40 px-2 py-0.5 rounded-full font-black">★ BESTSELLER</span>
+          </div>
+          <h3 id="modalTitle" class="text-xl font-black text-white mt-1"></h3>
+          <p id="modalDesc" class="text-xs text-zinc-400 mt-1"></p>
+        </div>
+        <button type="button" onclick="closeModal('itemModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+      <div id="modalOptions" class="p-5 space-y-5 overflow-y-auto"></div>
+      <div class="p-4 border-t border-luna-border bg-zinc-900/90 flex items-center gap-3 shrink-0">
+        <div class="flex items-center bg-luna-card border border-luna-border rounded-xl">
+          <button type="button" onclick="adjustModalQty(-1)" class="px-3.5 py-2.5 text-lg font-black text-zinc-400 hover:text-white active:scale-90 transition">−</button>
+          <span id="modalQty" class="px-2 font-black text-white">1</span>
+          <button type="button" onclick="adjustModalQty(1)" class="px-3.5 py-2.5 text-lg font-black text-zinc-400 hover:text-white active:scale-90 transition">+</button>
+        </div>
+        <button type="button" onclick="confirmAddToCart()" class="flex-1 bg-luna-orange hover:bg-luna-orangeLight text-white font-black py-3 px-4 rounded-xl transition active:scale-[0.98] glow-orange flex justify-between items-center">
+          <span>ADD TO ORDER</span>
+          <span id="modalPrice" class="font-black">₱0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CART & MESSENGER CHECKOUT DRAWER -->
+  <div id="cartModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
+    <div class="bg-luna-card border-l border-luna-border w-full max-w-md h-full flex flex-col animate-drawer">
+      <div class="p-4 sm:p-5 border-b border-luna-border space-y-3 shrink-0">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-black text-white">YOUR ORDER</h2>
+            <p id="cartModeLabel" class="text-xs text-emerald-400 font-extrabold">🛵 Delivery Mode</p>
+          </div>
+          <button type="button" onclick="closeModal('cartModal')" class="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+        </div>
+        <div class="bg-zinc-900 p-1 rounded-xl border border-luna-border grid grid-cols-3 gap-1">
+          <button type="button" onclick="setOrderMode('dinein')" id="cartModeDinein" class="py-1.5 rounded-lg text-[11px] font-extrabold transition text-zinc-400">🍽️ Dine-in</button>
+          <button type="button" onclick="setOrderMode('pickup')" id="cartModePickup" class="py-1.5 rounded-lg text-[11px] font-extrabold transition text-zinc-400">🛍️ Pick-up</button>
+          <button type="button" onclick="setOrderMode('delivery')" id="cartModeDelivery" class="py-1.5 rounded-lg text-[11px] font-extrabold transition bg-luna-orange text-white">🛵 Delivery</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div id="cartItemsList" class="space-y-3"></div>
+        <div id="cartLoyaltyBanner" class="p-3 rounded-xl bg-zinc-900 border border-luna-orange/40 flex items-center justify-between gap-2 text-xs"></div>
+
+        <div id="checkoutForm" class="hidden space-y-3.5 pt-4 border-t border-luna-border">
+          <h3 class="text-xs font-black text-zinc-300 uppercase tracking-wider">CUSTOMER DETAILS</h3>
+          <input id="custName" type="text" placeholder="Full Name *" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+          <input id="custPhone" type="tel" placeholder="Mobile Number (e.g. 0917...) *" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+
+          <div id="dineinFields" class="hidden space-y-3 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-orange/30">
+            <div class="text-xs font-black text-luna-orangeLight">🍽️ ADVANCE DINE-IN RESERVATION</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Arrival Date *</label><input id="dineDate" type="date" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Arrival Time *</label><input id="dineTime" type="time" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Guests (Pax) *</label><input id="dinePax" type="number" min="1" max="50" value="2" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Seating Area</label>
+                <select id="dineSeating" class="w-full bg-luna-card border border-luna-border rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+                  <option value="Any Available">Any Available</option>
+                  <option value="Indoor Cafe (AC)">Indoor Cafe (AC)</option>
+                  <option value="Al Fresco / Grill Area">Al Fresco / Grill</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="pickupFields" class="hidden space-y-3 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-green/30">
+            <div class="text-xs font-black text-emerald-400">🛍️ PICK-UP SCHEDULE</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="pickupAsapBtn" onclick="setPickupType('asap')" class="py-2 rounded-xl text-xs font-extrabold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight">ASAP (15–20 mins)</button>
+              <button type="button" id="pickupSchedBtn" onclick="setPickupType('scheduled')" class="py-2 rounded-xl text-xs font-extrabold border border-luna-border bg-luna-card text-zinc-400">Schedule Time</button>
+            </div>
+            <div id="pickupTimeBox" class="hidden">
+              <label class="text-[11px] text-zinc-400 font-bold block mb-1">Preferred Pick-up Time *</label>
+              <input id="pickupTime" type="time" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+            </div>
+          </div>
+
+          <div id="deliveryFields" class="space-y-2.5 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-border">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-black text-luna-orangeLight">🛵 DELIVERY LOCATION</div>
+              <button type="button" id="clearPinBtn" onclick="clearPinnedLocation()" class="hidden text-[11px] font-black text-red-400 hover:text-red-300">CLEAR PIN</button>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-amber-500/10 border border-luna-gold/40 text-[11px] leading-snug space-y-0.5">
+              <div class="font-black text-luna-gold">Note: We only deliver within Catarman, Brgy. Tangaro–Compol.</div>
+              <div class="text-zinc-200 font-semibold">Delivery fee will be confirmed in FB Messenger upon order confirmation.</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="pinGpsBtn" onclick="pinCurrentBrowserLocation()" class="py-2.5 px-2 rounded-xl border border-luna-orange/60 bg-luna-orange/15 hover:bg-luna-orange/25 text-luna-orangeLight text-xs font-black flex items-center justify-center gap-1.5 transition active:scale-95">
+                <span>📍</span><span>PIN MY GPS</span>
+              </button>
+              <button type="button" id="openMapPickerBtn" onclick="openMapPickerModal()" class="py-2.5 px-2 rounded-xl border border-emerald-500/50 bg-luna-card hover:bg-zinc-800 text-emerald-400 text-xs font-black flex items-center justify-center gap-1.5 transition active:scale-95">
+                <span>🗺️</span><span id="openMapPickerLabel">PICK ON MAP</span>
+              </button>
+            </div>
+
+            <div id="pinnedBadge" class="hidden p-2.5 rounded-xl bg-luna-green/15 border border-emerald-500/40 text-[11px] font-bold text-emerald-400 flex items-center gap-2">
+              <span>📌</span>
+              <span id="pinnedBadgeText" class="truncate">Pinned location</span>
+            </div>
+
+            <textarea id="custAddress" rows="2" placeholder="Manual Address / House No. & Landmark *" class="w-full bg-luna-card border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></textarea>
+            <input id="deliveryNotes" type="text" placeholder="Rider Notes (e.g. Gate color, call upon arrival)" class="w-full bg-luna-card border border-luna-border rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+          </div>
+
+          <div>
+            <label class="text-xs text-zinc-300 font-extrabold uppercase tracking-wider block mb-1.5">PAYMENT METHOD</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="selectPayment('Cash')" data-pay="Cash" class="pay-btn py-2.5 px-3 rounded-xl text-xs font-extrabold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight transition active:scale-95">
+                <div class="text-sm font-black">Cash</div>
+                <div id="cashPaySubLabel" class="text-[10px] font-bold opacity-85">Cash (COD)</div>
+              </button>
+              <button type="button" onclick="selectPayment('GCash/QRPh')" data-pay="GCash/QRPh" class="pay-btn py-2.5 px-3 rounded-xl text-xs font-extrabold border border-luna-border bg-zinc-900 text-zinc-300 transition active:scale-95">
+                <div class="text-sm font-black">GCash/QRPh</div>
+                <div class="text-[10px] font-bold opacity-85">Instant QR / E-Wallet</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="cartFooter" class="hidden p-5 border-t border-luna-border bg-zinc-900/95 space-y-3 shrink-0">
+        <div class="space-y-1.5 text-sm">
+          <div class="flex justify-between text-zinc-400 font-semibold"><span>Subtotal</span><span id="sumSubtotal" class="text-zinc-200 font-bold">₱0</span></div>
+          <div id="sumTakeawayBoxRow" class="hidden flex justify-between items-center text-luna-gold font-bold gap-2"><span id="sumTakeawayBoxLabel">Takeaway Box (0 × ₱5)</span><span id="sumTakeawayBoxFee" class="font-extrabold">₱0</span></div>
+          <div id="sumDeliveryRow" class="flex justify-between items-center text-zinc-400 font-semibold gap-2"><span>Delivery Fee</span><span id="sumDelivery" class="text-xs font-extrabold text-luna-gold text-right">Confirmed in FB Messenger</span></div>
+          <div class="flex justify-between text-emerald-400 font-extrabold text-xs"><span>Stampee Card</span><span>Staff-stamped upon confirmation</span></div>
+          <div class="flex justify-between items-baseline text-white font-black text-base pt-2 border-t border-luna-border"><span id="sumTotalLabel">ITEMS TOTAL</span><span id="sumTotal">₱0</span></div>
+        </div>
+        <div id="checkoutErrorBanner" class="hidden p-2.5 rounded-xl bg-red-500/15 border border-red-500/45 text-xs font-bold text-red-300 leading-snug"></div>
+        <button type="button" id="sendOrderBtn" onclick="sendOrderToMessenger()" class="w-full bg-luna-messenger hover:bg-blue-500 text-white font-black py-3.5 px-4 rounded-xl transition active:scale-[0.98] glow-messenger flex items-center justify-center gap-2.5">
+          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.91.25 1.87.38 2.88.38 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.98 7.45l-2.93 4.65c-.47.74-1.47.92-2.16.39l-2.33-1.75a.6.6 0 00-.72 0l-3.15 2.39c-.42.32-.97-.18-.69-.63l2.93-4.65c.47-.74 1.47-.92 2.16-.39l2.33 1.75a.6.6 0 00.72 0l3.15-2.39c.42-.32.97.18.69.63z"/></svg>
+          <span>SEND ORDER VIA MESSENGER</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REWARDS & STAMPEE LOYALTY MODAL -->
+  <div id="loyaltyModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl overflow-hidden max-h-[94vh] flex flex-col animate-modal">
+      <div class="px-5 py-4 border-b border-luna-border flex items-center justify-between bg-zinc-900/90 shrink-0">
+        <div>
+          <div class="text-[11px] font-black uppercase tracking-widest text-luna-orangeLight">LALUNA × STAMPEE ISSUED CARDS</div>
+          <h2 class="text-base font-black text-white">Customer Digital Loyalty Card</h2>
+        </div>
+        <button type="button" onclick="closeModal('loyaltyModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="px-4 pt-3 shrink-0">
+        <div class="bg-zinc-900 p-1 rounded-xl border border-luna-border grid grid-cols-2 gap-1">
+          <button type="button" id="tabFreeDrinkCard" onclick="switchRewardsModalTab('card')" class="py-2 rounded-lg text-xs font-extrabold transition bg-luna-orange text-white">🎟️ My Loyalty Card</button>
+          <button type="button" id="tabStampeePass" onclick="switchRewardsModalTab('stampee')" class="py-2 rounded-lg text-xs font-extrabold transition text-zinc-400 hover:text-white">🔗 Member Details</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: DIRECT IN-APP SIGNUP & SYNCED CUSTOMER LOYALTY CARD -->
+      <div id="rewardsCardPane" class="p-4 space-y-3 overflow-y-auto flex-1">
+        <div class="rounded-2xl bg-zinc-900/90 border border-luna-orange/40 p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h3 id="modalMemberName" class="text-sm font-black text-white truncate">LaLuna Customer</h3>
+              <p id="modalMemberTier" class="text-[11px] font-bold text-emerald-400">Sign up below — syncs straight to Stampee!</p>
+              <span id="completedCardsBadge" class="hidden inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-luna-gold/45 text-[10px] font-black text-luna-gold">🏆 1 COMPLETED CARD</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="resetSignupBtn" onclick="resetToStampeeSignup()" class="hidden px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-extrabold transition">Switch</button>
+              <button type="button" id="refreshStampeeBtn" onclick="refreshStampeeFrames(true)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-luna-orangeLight text-[11px] font-extrabold transition" title="Sync Stamps">↻ Sync</button>
+            </div>
+          </div>
+
+          <!-- IN-APP STAMPEE SIGN-UP FORM (SHOWN UNTIL CARD IS SYNCED) -->
+          <div id="stampeeNativeSignupBox" class="space-y-3">
+            <div id="reEnrollNoticeBox" class="hidden p-3 rounded-xl bg-amber-500/15 border border-luna-gold/50 space-y-2">
+              <div class="text-[10px] font-black uppercase tracking-wider text-luna-gold">🏆 8-STAMP CARD COMPLETED • RE-ENROLLMENT</div>
+              <p id="reEnrollNoticeText" class="text-[11px] text-zinc-200 leading-snug"></p>
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <button type="button" onclick="messageStaffForNewCard()" class="py-2 px-2.5 rounded-lg border border-luna-orangeLight/70 text-luna-orangeLight hover:bg-luna-orange/15 text-[11px] font-extrabold transition">💬 Message Staff</button>
+                <button type="button" id="restoreCompletedCardBtn" onclick="restorePreviousLoyaltyCard()" class="py-2 px-2.5 rounded-lg border border-luna-border text-zinc-200 hover:bg-zinc-800 text-[11px] font-bold transition">View Old Card</button>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-luna-green/10 border border-luna-green/35 text-[11px] text-zinc-200 leading-snug">
+              Register once below to <strong class="text-emerald-400 font-extrabold">auto-sync with La Luna's Stampee</strong> &amp; load your live digital loyalty card here.
+            </div>
+            <form id="stampeeSignupForm" onsubmit="handleNativeStampeeSignup(event)" class="space-y-2.5">
+              <div>
+                <label class="text-[11px] text-zinc-300 font-extrabold block mb-1">Full Name *</label>
+                <input id="signupNameInput" type="text" required maxlength="80" placeholder="Juan Dela Cruz" class="w-full bg-luna-card border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[11px] text-zinc-300 font-extrabold">Mobile Number *</label>
+                  <span class="px-1.5 py-0.5 rounded bg-luna-orange/20 border border-luna-orange/50 text-[9px] font-black text-luna-orangeLight uppercase">REQUIRED</span>
+                </div>
+                <input id="signupPhoneInput" type="tel" required minlength="7" maxlength="30" placeholder="0917 123 4567" class="w-full bg-luna-card border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+                <p class="text-[10px] text-zinc-400 mt-1">Required — used by Cafe staff to stamp your Stampee card.</p>
+              </div>
+              <div>
+                <label class="text-[11px] text-zinc-400 font-bold block mb-1">Email (Optional)</label>
+                <input id="signupEmailInput" type="email" maxlength="120" placeholder="you@email.com" class="w-full bg-luna-card border border-luna-border rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+              </div>
+              <div id="stampeeSignupError" class="hidden p-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-xs font-bold text-red-300"></div>
+              <button type="submit" id="stampeeSignupBtn" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white font-black py-3 rounded-xl text-xs sm:text-sm transition active:scale-[0.98] glow-orange">
+                CREATE &amp; SYNC MY STAMPEE CARD ★
+              </button>
+            </form>
+          </div>
+
+          <!-- LIVE SYNCED STAMPEE CARD + EMBEDDED STAMPEE VIEW -->
+          <div id="stampeeSyncedCardBox" class="hidden space-y-3">
+            <div class="rounded-xl bg-black/45 border border-emerald-500/40 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div id="liveStampCountText" class="text-sm font-black text-luna-gold">0 / 7 STAMPS</div>
+                  <div id="liveStampSubText" class="text-[11px] font-semibold text-zinc-300">7 stamps needed — 8th Drink is FREE!</div>
+                </div>
+                <span id="liveCardIdBadge" class="px-2 py-0.5 rounded-md bg-luna-green/20 border border-emerald-500/45 text-[10px] font-mono font-black text-emerald-400">SYNCED</span>
+              </div>
+              <div id="liveStampSlots" class="grid grid-cols-4 gap-1.5"></div>
+              <button type="button" id="bannerReEnrollBtn" onclick="openReEnrollModal()" class="hidden w-full py-2.5 px-3 rounded-xl bg-luna-green/25 hover:bg-luna-green/35 border border-emerald-400/70 text-emerald-300 text-[11px] font-black tracking-wide transition active:scale-[0.98]">
+                🔄 8-STAMP COMPLETE • TAP TO RE-ENROLL FOR NEW CARD
+              </button>
+            </div>
+
+            <div class="rounded-2xl overflow-hidden border border-[#FDBA74]/70 bg-[#FFF7ED] text-[#9A3412] shadow-lg">
+              <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#121614] border-b border-luna-border text-[10px]">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                  <span id="nativeCardHeaderLabel" class="font-black tracking-wider text-emerald-400 truncate">STAMPEE LIVE CARD • SYNCED</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" id="toggleCardViewBtn" onclick="toggleNativeStampeeView()" class="px-2.5 py-1 rounded-full bg-[#241D18] border border-luna-orange/60 text-luna-orangeLight font-black hover:bg-zinc-800 transition">QR &amp; LOG</button>
+                  <button type="button" onclick="refreshStampeeFrames(true)" class="p-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-luna-orangeLight font-black" title="Sync Card">↻</button>
+                </div>
+              </div>
+
+              <!-- FRONT: AUTHENTIC STAMPEE STAMP CARD -->
+              <div id="nativeStampeeFront" class="relative p-4 space-y-3.5 overflow-hidden bg-[#FFF7ED]">
+                <img id="nativeStampeeBg" src="./assets/laluna_logo_horizontal.png" alt="" class="hidden absolute inset-0 w-full h-full object-cover pointer-events-none select-none" />
+                <div class="relative z-10 flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-full bg-white border-2 border-[#EA580C] overflow-hidden flex items-center justify-center shrink-0 p-0.5">
+                    <img id="nativeStampeeLogo" src="./assets/laluna_logo_horizontal.png" alt="LaLuna Logo" class="w-full h-full object-contain rounded-full" />
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div id="nativeStampeeTitle" class="text-sm font-black tracking-wide text-[#F15500] truncate">LOYALTY CARD</div>
+                    <div class="text-[11px] font-bold text-[#9A3412]/80">LaLuna Grill + Cafe</div>
+                  </div>
+                  <span id="nativeStampeeStatus" class="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D] text-[10px] font-extrabold shrink-0">ACTIVE</span>
+                </div>
+
+                <div class="relative z-10 rounded-2xl bg-white/85 border border-[#FDBA74]/60 p-3">
+                  <div id="nativeStampeeSlots" class="grid grid-cols-4 gap-2.5 justify-items-center"></div>
+                </div>
+
+                <div id="nativeStampeeReward" class="relative z-10 text-center text-xs font-extrabold text-[#F15500]">
+                  Reward: 8th Drink FREE (Free Drink)
+                </div>
+
+                <div id="cardReEnrollSection" class="hidden relative z-10 pt-0.5">
+                  <button type="button" onclick="openReEnrollModal()" class="w-full py-3 px-4 rounded-xl bg-[#F15500] hover:bg-[#EA580C] text-white text-xs font-black tracking-wide shadow-md transition active:scale-[0.98]">
+                    🔄 RE-ENROLL &amp; GET NEW LOYALTY CARD ★
+                  </button>
+                </div>
+
+                <div class="relative z-10 pt-2.5 border-t border-[#FDBA74]/60 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div id="nativeStampeeIssuedTo" class="text-xs font-extrabold text-[#9A3412] truncate">Issued to Customer</div>
+                    <div id="nativeStampeeLastVisit" class="text-[11px] font-medium text-[#9A3412]/75">Tap QR &amp; Log for staff scanner</div>
+                  </div>
+                  <button type="button" onclick="toggleNativeStampeeView(true)" class="px-2.5 py-1.5 rounded-lg bg-[#FFEDD5] border border-[#FDBA74] text-[#F15500] text-[10px] font-black shrink-0 hover:bg-[#FED7AA] transition">SHOW QR</button>
+                </div>
+              </div>
+
+              <!-- BACK: SCANNABLE STAMPEE QR CODE & ACTIVITY LOG -->
+              <div id="nativeStampeeBack" class="hidden p-4 bg-white text-zinc-800 space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-zinc-500">QR CODE &amp; ACTIVITY LOG</div>
+                  <button type="button" onclick="toggleNativeStampeeView(false)" class="text-[11px] font-black text-[#F15500] hover:underline">BACK TO CARD</button>
+                </div>
+                <div class="flex flex-col items-center gap-2">
+                  <div class="p-2.5 rounded-2xl border border-zinc-200 bg-white shadow-sm">
+                    <img id="nativeStampeeQrImg" src="" alt="Stampee Loyalty QR Code" class="w-40 h-40 object-contain" />
+                  </div>
+                  <div id="nativeStampeeQrOwner" class="text-xs font-bold text-zinc-800">Issued to Customer</div>
+                  <div id="nativeStampeeQrId" class="text-[10px] font-mono text-zinc-500 break-all text-center"></div>
+                </div>
+                <div class="pt-2.5 border-t border-zinc-100 space-y-2">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400">ACTIVITY LOG</div>
+                  <div id="nativeStampeeHistory" class="space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
+                </div>
+                <div class="text-center pt-1">
+                  <a id="nativeStampeeExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-black text-[#F15500] hover:underline">OPEN ON STAMPEE.CO ↗</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-zinc-900/90 border border-luna-border p-3.5 space-y-1.5 text-xs text-zinc-300">
+          <div class="font-black text-luna-gold uppercase tracking-wider text-[11px]">🎟️ 7 STAMPS = 8TH DRINK FREE • STAFF ONLY</div>
+          <p>• Collect <strong class="text-luna-gold font-extrabold">7 stamps</strong> and your <strong class="text-emerald-400 font-extrabold">8th drink is FREE!</strong></p>
+          <p>• Signing up here registers you directly in <strong class="text-emerald-400 font-extrabold">La Luna's Stampee</strong> — no external browser redirect needed.</p>
+          <p>• Individual customers <strong class="text-white font-extrabold">cannot add their own stamps</strong> — all stamps are added exclusively by <strong class="text-luna-orangeLight font-extrabold">LaLuna Cafe staff</strong>.</p>
+        </div>
+      </div>
+
+      <!-- TAB 2: SAVE MEMBER DETAILS & SYNC EXISTING CARD -->
+      <div id="rewardsStampeePane" class="hidden p-4 space-y-3 overflow-y-auto flex-1">
+        <form id="stampeeLinkPane" onsubmit="handleStampeeLink(event)" class="space-y-3.5">
+          <div class="p-3.5 rounded-xl bg-luna-green/10 border border-luna-green/35 text-xs text-zinc-300 leading-relaxed">
+            Save your <strong class="text-white font-extrabold">Full Name</strong> and <strong class="text-white font-extrabold">Mobile Number</strong> (and optional existing Stampee card link). Leave Card URL blank to auto-sync with <strong class="text-emerald-400 font-extrabold">Stampee</strong>!
+          </div>
+          <div><label class="text-[11px] text-zinc-400 font-extrabold block mb-1">Full Name *</label><input id="loyName" type="text" required placeholder="Juan Dela Cruz" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] text-zinc-400 font-extrabold">Registered Mobile Number *</label>
+              <span class="text-[9px] font-black text-luna-orangeLight uppercase">REQUIRED</span>
+            </div>
+            <input id="loyPhone" type="tel" required minlength="7" placeholder="0917 123 4567" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+          </div>
+          <div><label class="text-[11px] text-zinc-400 font-extrabold block mb-1">Personal Stampee Card URL (Auto-synced if blank)</label><input id="loyCardUrl" type="url" placeholder="https://stampee.co/la-luna-grill-cafe/..." class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+          <button type="submit" id="loySaveBtn" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white font-black py-3 rounded-xl transition active:scale-[0.98] glow-orange">
+            SAVE &amp; SYNC STAMPEE CARD ★
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- RE-ENROLL LOYALTY CARD MODAL -->
+  <div id="reEnrollModal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl overflow-hidden max-h-[90vh] flex flex-col animate-modal">
+      <div class="px-5 py-4 border-b border-luna-border flex items-center justify-between bg-zinc-900/80 shrink-0">
+        <div>
+          <div class="text-[11px] font-black uppercase tracking-widest text-emerald-400">8-STAMP CARD COMPLETED</div>
+          <h2 class="text-base font-black text-white">Re-Enroll for a New Card</h2>
+        </div>
+        <button type="button" onclick="closeModal('reEnrollModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+      <form id="reEnrollForm" onsubmit="handleReEnrollSubmit(event)" class="p-5 space-y-3.5 overflow-y-auto">
+        <div id="reEnrollSummaryText" class="p-3 rounded-xl bg-amber-500/15 border border-luna-gold/45 text-xs text-zinc-200 leading-relaxed">
+          Your 8-stamp loyalty card is complete! Confirm your details below to receive a brand-new loyalty card starting at 0 stamps.
+        </div>
+        <div>
+          <label class="text-[11px] text-zinc-300 font-extrabold block mb-1">Full Name *</label>
+          <input id="reEnrollNameInput" type="text" required maxlength="80" placeholder="Juan Dela Cruz" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-[11px] text-zinc-300 font-extrabold">Mobile Number *</label>
+            <span class="px-1.5 py-0.5 rounded bg-luna-orange/20 border border-luna-orange/50 text-[9px] font-black text-luna-orangeLight uppercase">REQUIRED</span>
+          </div>
+          <input id="reEnrollPhoneInput" type="tel" required minlength="7" maxlength="30" placeholder="0917 123 4567" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
+        </div>
+        <div>
+          <label class="text-[11px] text-zinc-400 font-bold block mb-1">Email (Optional)</label>
+          <input id="reEnrollEmailInput" type="email" maxlength="120" placeholder="you@email.com" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+        </div>
+        <div id="reEnrollError" class="hidden p-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-xs font-bold text-red-300"></div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" onclick="closeModal('reEnrollModal')" class="py-3 rounded-xl border border-luna-border text-zinc-300 hover:text-white text-xs font-extrabold transition">Cancel</button>
+          <button type="submit" id="reEnrollSubmitBtn" class="py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-black transition active:scale-[0.98] glow-orange">RE-ENROLL &amp; ISSUE CARD ★</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ORDER HISTORY MODAL -->
+  <div id="historyModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl overflow-hidden max-h-[88vh] flex flex-col animate-modal">
+      <div class="px-5 py-4 border-b border-luna-border flex items-center justify-between bg-zinc-900/80 shrink-0">
+        <div>
+          <div class="text-[11px] font-black uppercase tracking-widest text-luna-orangeLight">LIVE ORDER TRACKER &amp; HISTORY</div>
+          <h2 class="text-base font-black text-white">My Orders</h2>
+        </div>
+        <button type="button" onclick="closeModal('historyModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+      <div id="historyList" class="p-4 space-y-3 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- DELETE ORDER CONFIRMATION MODAL -->
+  <div id="deleteOrderModal" class="hidden fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-sm rounded-3xl p-5 text-center space-y-4 animate-modal">
+      <div class="w-12 h-12 rounded-full bg-red-500/15 border border-red-500/45 text-red-400 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+        </svg>
+      </div>
+      <div class="space-y-1.5">
+        <h3 id="deleteOrderTitle" class="text-base font-black text-white">Delete Order?</h3>
+        <p id="deleteOrderDesc" class="text-xs text-zinc-400 leading-relaxed">This will permanently remove this order from your order history. This action cannot be undone.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeModal('deleteOrderModal')" class="py-2.5 rounded-xl border border-luna-border text-zinc-300 hover:text-white text-xs font-extrabold transition">Cancel</button>
+        <button type="button" id="confirmDeleteOrderBtn" onclick="executeDeleteHistoryOrder()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition active:scale-95">Delete Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MESSENGER ORDER SENT MODAL -->
+  <div id="successModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-md rounded-3xl p-6 text-center space-y-4 max-h-[90vh] overflow-y-auto animate-modal">
+      <div class="w-14 h-14 rounded-full bg-luna-messenger/20 border border-luna-messenger text-blue-400 flex items-center justify-center mx-auto">
+        <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.91.25 1.87.38 2.88.38 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.98 7.45l-2.93 4.65c-.47.74-1.47.92-2.16.39l-2.33-1.75a.6.6 0 00-.72 0l-3.15 2.39c-.42.32-.97-.18-.69-.63l2.93-4.65c.47-.74 1.47-.92 2.16-.39l2.33 1.75a.6.6 0 00.72 0l3.15-2.39c.42-.32.97.18.69.63z"/></svg>
+      </div>
+      <div>
+        <h2 class="text-xl font-black text-white">ORDER PRE-FILLED IN MESSENGER!</h2>
+        <p class="text-xs text-zinc-300 mt-1">Order <span id="orderRef" class="text-white font-black"></span> is loaded directly into <strong class="text-white font-extrabold">m.me/laluna.cmg</strong> — just tap <strong class="text-white font-extrabold">Send</strong> (no copy &amp; paste needed). Delivery prep usually takes <strong class="text-white font-extrabold">20–30 mins</strong> once received.</p>
+        <div id="orderPointsBadge" class="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-luna-green/15 border border-luna-green/40 text-xs font-black text-emerald-400">🎟️ Cafe staff will stamp your Stampee card upon confirmation!</div>
+      </div>
+      <pre id="orderSlipPreview" class="bg-zinc-900 border border-luna-border rounded-2xl p-3.5 text-left text-[11px] text-zinc-300 font-mono whitespace-pre-wrap max-h-44 overflow-y-auto"></pre>
+      <button type="button" onclick="closeModal('successModal'); openHistoryModal();" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-black tracking-wide transition active:scale-95 glow-orange">📡 Track Live Order Status</button>
+      <button type="button" id="shareMessengerDirectBtn" onclick="shareOrderToMessenger()" class="hidden w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-luna-border text-white text-xs font-black tracking-wide transition active:scale-95">📲 Share Full Order Text</button>
+      <button type="button" onclick="reopenMessenger()" class="w-full py-3 rounded-xl bg-luna-messenger hover:bg-blue-500 text-white text-xs font-extrabold transition active:scale-95 glow-messenger">💬 Open Messenger (m.me/laluna.cmg)</button>
+      <button type="button" onclick="closeModal('successModal')" class="w-full py-2.5 rounded-xl border border-luna-border text-zinc-300 hover:text-white text-xs font-bold">Back to Menu</button>
+    </div>
+  </div>
+
+  <!-- DELIVERY MAP PIN PICKER MODAL -->
+  <div id="mapPickerModal" class="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-luna-card border border-luna-border w-full max-w-lg rounded-3xl overflow-hidden flex flex-col max-h-[90vh] animate-modal">
+      <div class="px-5 py-3.5 border-b border-luna-border flex items-center justify-between bg-zinc-900/90 shrink-0">
+        <div>
+          <div class="text-[10px] font-black uppercase tracking-widest text-luna-orangeLight">PIN DELIVERY LOCATION</div>
+          <h2 class="text-sm font-black text-white">Tap map or drag pin to exact spot</h2>
+        </div>
+        <button type="button" onclick="closeModal('mapPickerModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
+      </div>
+
+      <div class="p-3.5 space-y-3 flex-1 overflow-y-auto">
+        <div class="flex gap-2">
+          <input id="mapSearchInput" type="text" placeholder="Search street, barangay, landmark..." onkeydown="if(event.key==='Enter'){event.preventDefault(); searchAddressOnMap();}" class="flex-1 bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-luna-orange">
+          <button type="button" onclick="searchAddressOnMap()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-luna-border text-luna-orangeLight text-xs font-black transition active:scale-95">Find</button>
+        </div>
+
+        <div class="relative rounded-2xl overflow-hidden border border-luna-border h-[300px] sm:h-[340px] bg-zinc-900">
+          <div id="deliveryLeafletMap" class="w-full h-full z-10"></div>
+          <button type="button" onclick="pinGpsInsideMap()" class="absolute bottom-3 right-3 z-[400] px-3.5 py-2 rounded-full bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-black shadow-lg flex items-center gap-1.5 active:scale-95 transition">
+            <span>📍</span><span>MY GPS</span>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-xl bg-zinc-900 border border-emerald-500/40 space-y-1">
+          <div id="mapResolvedAddress" class="text-xs font-bold text-white leading-snug">Tap anywhere on the map to set your pin</div>
+          <div id="mapResolvedCoords" class="text-[11px] font-mono font-bold text-emerald-400"></div>
+        </div>
+
+        <button type="button" onclick="confirmMapPinSelection()" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white font-black text-xs tracking-wide transition active:scale-[0.98] glow-orange">
+          CONFIRM PINNED LOCATION
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE APP SCRIPT -->
+  <script>
+    const FB_PAGE_USERNAME = 'laluna.cmg';
+    const STAMPEE_ISSUED_CARDS_URL = 'https://stampee.co/issued-cards';
+    const STAMPEE_SLUG = 'la-luna-grill-cafe';
+    const STAMPEE_CAMPAIGN_ID = 'custom-1789519916201';
+    const STAMPEE_PUBLIC_SIGNUP_URL = `https://stampee.co/${STAMPEE_SLUG}/join/${STAMPEE_CAMPAIGN_ID}`;
+    const STAMPEE_SUPABASE_URL = 'https://vsepdwoyecjqlsywbtod.supabase.co';
+    const STAMPEE_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZzZXBkd295ZWNqcWxzeXdidG9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIwNzE3ODIsImV4cCI6MjA4NzY0Nzc4Mn0.RZ-axU-l26QZi-7QEmIIWuxWSP7wiKsmlR7pL6bbuO0';
+    const POINTS_FOR_FREE_DRINK = 7;
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeJsonParse(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function copyTextReliable(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {
+        // Fallback below
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    // PWA Registration, Auto-Update Check & Install Prompt
+    let deferredPrompt = null;
+    if ('serviceWorker' in navigator) {
+      let swRefreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swRefreshing) return;
+        swRefreshing = true;
+        window.location.reload();
+      });
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then((reg) => {
+            reg.update().catch(() => {});
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') {
+                reg.update().catch(() => {});
+              }
+            });
+            setInterval(() => {
+              if (document.visibilityState === 'visible') {
+                reg.update().catch(() => {});
+              }
+            }, 60000);
+          })
+          .catch(() => {});
+      });
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('androidInstallBox').classList.remove('hidden');
+    });
+    function openInstallModal() {
+      document.getElementById('androidInstallBox').classList.toggle('hidden', !deferredPrompt);
+      openModal('installModal');
+    }
+    async function triggerNativeInstall() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      closeModal('installModal');
+    }
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function popCartIcon() {
+      const badge = document.getElementById('cartBadge');
+      const btn = document.getElementById('headerCartBtn');
+      badge.classList.remove('animate-pop');
+      btn.classList.remove('animate-pop');
+      void badge.offsetWidth;
+      badge.classList.add('animate-pop');
+      btn.classList.add('animate-pop');
+    }
+
+    // COMPLETE MENU CATALOG
+    const TAKEAWAY_BOX_FEE_PER_ITEM = 5;
+    const TAKEAWAY_BOX_CATEGORIES = new Set(['Snacks', 'Pasta', 'Rice Meals']);
+    const MILKTEA_ADDONS = [
+      { label: 'Nata', price: 15 },
+      { label: 'Pearl', price: 15 },
+      { label: 'Cream Cheese', price: 15 }
+    ];
+
+    const MENU_DATA = [
+      { id: 'sn1', category: 'Snacks', name: 'French Fries', price: 120, desc: 'Crispy golden salted fries.' },
+      { id: 'sn2', category: 'Snacks', name: 'Tokyo Fries', price: 150, desc: 'Crispy fries topped with Japanese mayo, nori & savory glaze.' },
+      { id: 'sn3', category: 'Snacks', name: 'Loaded Nachos', price: 170, desc: 'Tortilla chips smothered in cheese sauce, beef & salsa.' },
+      { id: 'sn4', category: 'Snacks', name: 'Cheesy Hotdog', price: 150, desc: 'Grilled sausage in a soft bun loaded with melted cheese.' },
+      { id: 'sn5', category: 'Snacks', name: 'Chili Con Hotdog', price: 160, desc: 'Topped with hearty beef chili con carne and cheese.' },
+      { id: 'sn6', category: 'Snacks', name: 'Cheese Burger', price: 180, desc: 'Juicy grilled beef patty & cheddar cheese, served w/ fries.' },
+      { id: 'sn7', category: 'Snacks', name: 'Bacon & Mushroom Burger', price: 240, bestseller: true, desc: 'Signature beef patty with crispy bacon, mushroom & cheese, served w/ fries.' },
+      { id: 'pa1', category: 'Pasta', name: 'Carbonara', price: 190, bestseller: true, desc: 'Rich creamy bacon pasta with parmesan & toasted garlic bread.' },
+      { id: 'pa2', category: 'Pasta', name: 'Seafood Marinara', price: 195, desc: 'Tangy tomato marinara tossed with mixed seafood & herbs.' },
+      { id: 'pa3', category: 'Pasta', name: 'Sausage Pesto', price: 240, desc: 'Aromatic basil pesto pasta topped with savory grilled sausage.' },
+      { id: 'ma1', category: 'Mains', name: 'Sisig Platter', price: 250, bestseller: true, desc: 'Sizzling crispy pork sisig topped with egg & calamansi. Great for sharing!' },
+      { id: 'ma3', category: 'Mains', name: 'Chicken Wings', price: 220, desc: 'Crispy glazed wings. Choose 6 pcs (1 flavor) or 12 pcs (up to 2 flavors).', variants: [{ label: '6 pcs', price: 220 }, { label: '12 pcs', price: 320 }], flavors: ['Honey Butter', 'Soy Garlic', 'Buffalo'] },
+      { id: 'rm1', category: 'Rice Meals', name: 'R1 Grilled Quarter Leg', price: 160, desc: 'Flame-grilled quarter chicken leg served with 2 cups of rice.' },
+      { id: 'rm2', category: 'Rice Meals', name: 'R2 Grilled Quarter Wing', price: 180, desc: 'Flame-grilled quarter chicken wing served with 2 cups of rice.' },
+      { id: 'rm3', category: 'Rice Meals', name: 'R3 Sisig Rice w/ Egg', price: 160, desc: 'Solo sizzling sisig rice bowl topped with a fried egg.' },
+      { id: 'rm4', category: 'Rice Meals', name: 'R4 Salisbury Steak', price: 180, desc: 'Savory beef patty in rich mushroom gravy served with rice.' },
+      { id: 'rm5', category: 'Rice Meals', name: 'R5 Shanghai Rice', price: 120, desc: 'Crispy golden lumpia shanghai served with steamed rice.' },
+      { id: 'ao1', category: 'Add-Ons', name: 'Rice (Cup)', price: 25, desc: 'Steamed white rice served per cup.' },
+      { id: 'ao2', category: 'Add-Ons', name: 'Rice (Platter)', price: 120, desc: 'Sharing platter of freshly steamed white rice.' },
+      { id: 'cf1', category: 'Coffee', name: 'Americano', price: 100, variants: [{ label: 'Hot', price: 100 }, { label: 'Iced', price: 110 }] },
+      { id: 'cf2', category: 'Coffee', name: 'Cappuccino', price: 130, variants: [{ label: 'Hot', price: 130 }, { label: 'Iced', price: 140 }] },
+      { id: 'cf3', category: 'Coffee', name: 'Cafe Latte', price: 130, variants: [{ label: 'Hot', price: 130 }, { label: 'Iced', price: 140 }] },
+      { id: 'cf4', category: 'Coffee', name: 'Spanish Latte', price: 135, bestseller: true, desc: 'Sweet, creamy condensed milk latte.', variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf5', category: 'Coffee', name: 'Hazelnut Latte', price: 135, variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf6', category: 'Coffee', name: 'Caramel Latte', price: 135, variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf7', category: 'Coffee', name: 'Salted Caramel', price: 135, variants: [{ label: 'Hot', price: 135 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf8', category: 'Coffee', name: 'Caramel Macchiato', price: 140, variants: [{ label: 'Hot', price: 140 }, { label: 'Iced', price: 145 }] },
+      { id: 'cf9', category: 'Coffee', name: 'Mocha', price: 145, bestseller: true, variants: [{ label: 'Hot', price: 145 }, { label: 'Iced', price: 155 }] },
+      { id: 'cf10', category: 'Coffee', name: 'White Mocha', price: 145, variants: [{ label: 'Hot', price: 145 }, { label: 'Iced', price: 155 }] },
+      { id: 'ub1', category: 'Ube Series', name: 'Ube Cafe Latte', price: 130, desc: 'Creamy purple ube milk layered with rich iced espresso.' },
+      { id: 'ub2', category: 'Ube Series', name: 'Ube Macchiato', price: 130, desc: 'Velvety ube milk topped with bold espresso & creamy foam.' },
+      { id: 'ub3', category: 'Ube Series', name: 'Ube Frappe', price: 140, desc: 'Smooth ice-blended purple ube topped with whipped cream & ube drizzle.' },
+      { id: 'ub5', category: 'Ube Series', name: 'Ube Cheese Frappe', price: 145, desc: 'Ice-blended creamy ube crowned with generous shredded cheddar cheese.' },
+      { id: 'ub4', category: 'Ube Series', name: 'White Chocolate Ube Frappe', price: 165, desc: 'Rich ice-blended purple ube swirled with white chocolate & whipped cream.' },
+      { id: 'fr1', category: 'Frappe', name: 'Biscoff Frappe', price: 170, bestseller: true, desc: 'Ice-blended creamy Lotus Biscoff indulgence.' },
+      { id: 'fr2', category: 'Frappe', name: 'Nutella Frappe', price: 165, desc: 'Rich chocolate hazelnut ice-blended frappe.' },
+      { id: 'fr3', category: 'Frappe', name: 'Caramel Frappe', price: 160, desc: 'Smooth caramel ice-blended drink topped with drizzle.' },
+      { id: 'fr4', category: 'Frappe', name: 'Mocha Frappe', price: 160, desc: 'Classic espresso and chocolate ice blend.' },
+      { id: 'fr5', category: 'Frappe', name: 'White Mocha Frappe', price: 160, desc: 'Sweet white chocolate espresso ice blend.' },
+      { id: 'fs1', category: 'Fruit Shakes', name: 'Mango Shake', price: 120, bestseller: true, desc: 'Fresh ripe Philippine mango blended to perfection.' },
+      { id: 'fs2', category: 'Fruit Shakes', name: 'Avocado Shake', price: 120, desc: 'Creamy seasonal avocado shake.' },
+      { id: 'fs3', category: 'Fruit Shakes', name: 'Buko Pandan Shake', price: 120, desc: 'Refreshing young coconut & pandan flavor.' },
+      { id: 'mt1', category: 'Milktea', name: 'Taro Milktea', price: 79, bestseller: true, variants: [{ label: '16oz', price: 79 }, { label: '22oz', price: 89 }], addOns: MILKTEA_ADDONS },
+      { id: 'mt2', category: 'Milktea', name: 'Okinawa Milktea', price: 79, variants: [{ label: '16oz', price: 79 }, { label: '22oz', price: 89 }], addOns: MILKTEA_ADDONS },
+      { id: 'mt3', category: 'Milktea', name: 'Wintermelon Milktea', price: 79, variants: [{ label: '16oz', price: 79 }, { label: '22oz', price: 89 }], addOns: MILKTEA_ADDONS },
+      { id: 'mt4', category: 'Milktea', name: 'Chocolate Milktea', price: 85, variants: [{ label: '16oz', price: 85 }, { label: '22oz', price: 95 }], addOns: MILKTEA_ADDONS },
+      { id: 'mt5', category: 'Milktea', name: 'Cookies & Cream Milktea', price: 85, variants: [{ label: '16oz', price: 85 }, { label: '22oz', price: 95 }], addOns: MILKTEA_ADDONS },
+      { id: 'ds1', category: 'Dessert', name: 'Banana Con Yelo', price: 100, desc: 'Sweetened saba bananas, shaved ice & creamy milk.' },
+      { id: 'ds3', category: 'Dessert', name: 'Choco Vanilla Moist', price: 120, desc: 'Rich moist layered chocolate & vanilla cake slice.' },
+      { id: 'ds2', category: 'Dessert', name: 'Halo-Halo', price: 120, bestseller: true, desc: 'Classic Filipino shaved ice dessert with mixed sweet toppings.' }
+    ];
+
+    const CATEGORIES = ['All', '★ Bestsellers', 'Snacks', 'Pasta', 'Mains', 'Rice Meals', 'Add-Ons', 'Coffee', 'Ube Series', 'Frappe', 'Fruit Shakes', 'Milktea', 'Dessert'];
+
+    const state = {
+      profile: safeJsonParse('laluna_guest_profile', { name: '', phone: '' }),
+      member: safeJsonParse('laluna_stampee_member', null),
+      completedCards: safeJsonParse('laluna_completed_loyalty_cards', []),
+      reEnrollNotice: '',
+      lastCompletedCardUrl: '',
+      lastCompletedCardId: '',
+      orders: safeJsonParse('laluna_order_history', []),
+      orderMode: 'delivery',
+      pickupType: 'asap',
+      activeCategory: 'All',
+      cart: [],
+      paymentMethod: 'Cash',
+      pinnedLat: null,
+      pinnedLng: null,
+      modalItem: null,
+      modalQty: 1,
+      selectedVariantIdx: 0,
+      selectedFlavor: '',
+      selectedFlavor2: '',
+      selectedAddOns: [],
+      lastOrderText: '',
+      lastMessengerUrl: ''
+    };
+
+    // PROFILE (GUEST-FIRST, NO LOGIN BARRIER)
+    function openProfileModal() {
+      document.getElementById('profNameInput').value = state.profile.name || state.member?.name || '';
+      document.getElementById('profPhoneInput').value = state.profile.phone || state.member?.phone || '';
+      openModal('profileModal');
+    }
+
+    function saveGuestProfile(e) {
+      e.preventDefault();
+      state.profile = {
+        name: document.getElementById('profNameInput').value.trim(),
+        phone: document.getElementById('profPhoneInput').value.trim()
+      };
+      safeStorageSet('laluna_guest_profile', state.profile);
+      syncProfileUI();
+      syncLoyaltyUI();
+      closeModal('profileModal');
+      showToast('Profile saved!');
+    }
+
+    function syncProfileUI() {
+      const displayName = state.profile.name || state.member?.name || '';
+      document.getElementById('headerAuthLabel').textContent = displayName ? displayName.split(' ')[0] : 'Guest';
+      const custName = document.getElementById('custName');
+      const custPhone = document.getElementById('custPhone');
+      if (custName && !custName.value && displayName) custName.value = displayName;
+      const phone = state.profile.phone || state.member?.phone || '';
+      if (custPhone && !custPhone.value && phone) custPhone.value = phone;
+
+      const countBadge = document.getElementById('headerOrdersCount');
+      if (state.orders.length > 0) {
+        countBadge.textContent = state.orders.length;
+        countBadge.classList.remove('hidden');
+      } else {
+        countBadge.classList.add('hidden');
+      }
+    }
+
+    // LIVE STAMPEE IN-APP SIGNUP & CUSTOMER CARD DISPLAY (STAFF-STAMPED ONLY)
+    let liveStampeeCardState = null;
+
+    function isValidPhoneNumber(phone) {
+      return String(phone || '').replace(/\D/g, '').length >= 7;
+    }
+
+    function normalizePhoneInput(phone) {
+      const trimmed = String(phone || '').trim();
+      const hasPlus = trimmed.startsWith('+');
+      const digits = trimmed.replace(/\D/g, '');
+      return hasPlus && digits ? `+${digits}` : digits;
+    }
+
+    function isValidCustomerCardUrl(url) {
+      const clean = (url || '').trim().split('?')[0].split('#')[0].replace(/\/+$/, '');
+      if (!clean.startsWith('https://stampee.co/')) return false;
+      if (clean === STAMPEE_ISSUED_CARDS_URL) return false;
+      if (clean === STAMPEE_PUBLIC_SIGNUP_URL) return false;
+      if (clean === `https://stampee.co/${STAMPEE_SLUG}`) return false;
+      if (clean.endsWith('/login') || clean.endsWith('/register') || clean.endsWith('/signup')) return false;
+      if (clean.includes('/join/') || clean.includes('/staff') || clean.includes('/scan/')) return false;
+      const segments = clean.slice('https://stampee.co/'.length).split('/').filter(Boolean);
+      return segments.length >= 2;
+    }
+
+    function extractStampeeUniqueId(url) {
+      if (!isValidCustomerCardUrl(url)) return '';
+      const clean = (url || '').trim().split('?')[0].split('#')[0].replace(/\/+$/, '');
+      return clean.split('/').pop() || '';
+    }
+
+    async function callStampeeRpc(rpcName, payload) {
+      const res = await fetch(`${STAMPEE_SUPABASE_URL}/rest/v1/rpc/${rpcName}`, {
+        method: 'POST',
+        headers: {
+          'apikey': STAMPEE_SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${STAMPEE_SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      const raw = await res.json().catch(() => ({}));
+      const data = Array.isArray(raw) ? (raw[0] || {}) : (raw || {});
+      if (!res.ok) {
+        throw new Error(data.message || `Stampee sync error (HTTP ${res.status})`);
+      }
+      return data;
+    }
+
+    async function registerStampeeCustomer(name, phone, email = '') {
+      const cleanPhone = normalizePhoneInput(phone);
+      const data = await callStampeeRpc('register_public_campaign_signup', {
+        slug_input: STAMPEE_SLUG,
+        campaign_id_input: STAMPEE_CAMPAIGN_ID,
+        customer_name_input: name.trim(),
+        customer_email_input: (email || '').trim(),
+        customer_mobile_input: cleanPhone
+      });
+      const uid = data.uniqueId || data.unique_id;
+      if ((data.outcome === 'issued' || data.outcome === 'redirect_existing') && uid) {
+        return {
+          outcome: data.outcome,
+          uniqueId: uid,
+          cardUrl: `https://stampee.co/${STAMPEE_SLUG}/${uid}`
+        };
+      }
+      if (data.outcome === 'campaign_disabled_no_existing') {
+        throw new Error('This LaLuna loyalty campaign is currently paused on Stampee.');
+      }
+      throw new Error(data.error || 'Unable to sync signup with Stampee. Please try again.');
+    }
+
+    let showingNativeQrView = false;
+
+    function toggleNativeStampeeView(forceQr) {
+      showingNativeQrView = typeof forceQr === 'boolean' ? forceQr : !showingNativeQrView;
+      const frontEl = document.getElementById('nativeStampeeFront');
+      const backEl = document.getElementById('nativeStampeeBack');
+      const btnEl = document.getElementById('toggleCardViewBtn');
+      const hdrEl = document.getElementById('nativeCardHeaderLabel');
+      if (frontEl) frontEl.classList.toggle('hidden', showingNativeQrView);
+      if (backEl) backEl.classList.toggle('hidden', !showingNativeQrView);
+      if (btnEl) btnEl.textContent = showingNativeQrView ? 'STAMP CARD' : 'QR & LOG';
+      if (hdrEl) hdrEl.textContent = showingNativeQrView ? 'STAMPEE QR & LOG' : 'STAMPEE LIVE CARD • SYNCED';
+    }
+
+    async function fetchStampeeLiveCard(uniqueId, showFeedback = false) {
+      if (!uniqueId) return;
+      try {
+        const data = await callStampeeRpc('get_public_card', {
+          slug_input: STAMPEE_SLUG,
+          card_unique_id: uniqueId
+        });
+        if (!data || !data.card) return;
+        const card = data.card;
+        const snapshot = card.templateSnapshot || {};
+        const campaign = data.campaign || {};
+        const totalStamps = POINTS_FOR_FREE_DRINK;
+        const rewardName = snapshot.rewardName || snapshot.reward_name || campaign.reward_name || campaign.rewardName || '8th Drink FREE';
+        const rawHistory = Array.isArray(card.history) ? card.history : [];
+        const prevStamps = liveStampeeCardState?.uniqueId === (card.uniqueId || uniqueId)
+          ? liveStampeeCardState.stamps
+          : null;
+        liveStampeeCardState = {
+          uniqueId: card.uniqueId || uniqueId,
+          customerName: data.customer?.name || state.member?.name || 'LaLuna Member',
+          campaignName: card.campaignName || campaign.name || 'LOYALTY CARD',
+          rewardName,
+          stamps: Math.max(0, Number(card.stamps || 0)),
+          totalStamps,
+          status: card.status || 'Active',
+          lastVisit: card.lastVisit || card.last_visit || '',
+          logoImageUrl: snapshot.logoImage || snapshot.logo_image || '',
+          backgroundImageUrl: snapshot.backgroundImage || snapshot.background_image || '',
+          backgroundOpacity: Number(snapshot.backgroundOpacity ?? snapshot.background_opacity ?? 22),
+          qrScanUrl: `https://stampee.co/${STAMPEE_SLUG}/scan/${card.uniqueId || uniqueId}`,
+          history: rawHistory.map((h) => ({
+            title: h.title || 'Loyalty Activity',
+            date: h.date || '',
+            amount: Number(h.amount || 0)
+          }))
+        };
+        renderLiveStampeeSummary();
+        if (showFeedback) {
+          showToast(`Synced: ${liveStampeeCardState.stamps}/${totalStamps} stamps`);
+        } else if (prevStamps !== null && liveStampeeCardState.stamps !== prevStamps) {
+          showToast(
+            liveStampeeCardState.stamps >= totalStamps
+              ? '🎉 8th Drink FREE unlocked on your Stampee card!'
+              : `Stampee card updated: ${liveStampeeCardState.stamps}/${totalStamps} stamps!`
+          );
+        }
+      } catch (err) {
+        if (showFeedback) {
+          showToast(err.message || 'Unable to refresh Stampee card');
+        }
+      }
+    }
+
+    function isStampeeCardCompleted(card) {
+      if (!card) return false;
+      const status = String(card.status || '').trim().toLowerCase();
+      return Number(card.stamps || 0) >= POINTS_FOR_FREE_DRINK ||
+        status === 'redeemed' ||
+        status === 'completed' ||
+        status === 'expired';
+    }
+
+    function recordCompletedCard(uniqueId, cardUrl, stamps) {
+      const cleanId = String(uniqueId || '').trim();
+      const cleanUrl = String(cardUrl || '').trim();
+      if (!cleanId && !cleanUrl) return;
+      if (!Array.isArray(state.completedCards)) state.completedCards = [];
+      if (cleanId && state.completedCards.some((c) => c.uniqueId === cleanId)) return;
+      state.completedCards.unshift({
+        uniqueId: cleanId,
+        cardUrl: cleanUrl,
+        stamps: Math.max(POINTS_FOR_FREE_DRINK, Number(stamps || POINTS_FOR_FREE_DRINK)),
+        completedAt: Date.now()
+      });
+      state.completedCards = state.completedCards.slice(0, 50);
+      safeStorageSet('laluna_completed_loyalty_cards', state.completedCards);
+    }
+
+    function openReEnrollModal() {
+      const cardUrl = getActiveStampeeCardUrl();
+      const uniqueId = liveStampeeCardState?.uniqueId || extractStampeeUniqueId(cardUrl);
+      const isRedeemed = String(liveStampeeCardState?.status || '').trim().toLowerCase() === 'redeemed';
+      const summaryEl = document.getElementById('reEnrollSummaryText');
+      if (summaryEl) {
+        summaryEl.textContent = isRedeemed
+          ? `Your 8-stamp card (${uniqueId}) is completed & redeemed! Confirm your details below to receive a brand-new loyalty card starting at 0 stamps.`
+          : `Your 8-stamp card (${uniqueId}) is complete! Make sure Cafe staff has redeemed your FREE 8th drink first, then confirm below to get a brand-new loyalty card.`;
+      }
+      document.getElementById('reEnrollNameInput').value = liveStampeeCardState?.customerName || state.member?.name || state.profile.name || '';
+      document.getElementById('reEnrollPhoneInput').value = state.member?.phone || state.profile.phone || '';
+      document.getElementById('reEnrollEmailInput').value = state.member?.email || '';
+      const errBox = document.getElementById('reEnrollError');
+      if (errBox) {
+        errBox.textContent = '';
+        errBox.classList.add('hidden');
+      }
+      openModal('reEnrollModal');
+    }
+
+    async function handleReEnrollSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('reEnrollNameInput').value.trim();
+      const phone = normalizePhoneInput(document.getElementById('reEnrollPhoneInput').value);
+      const email = document.getElementById('reEnrollEmailInput').value.trim();
+      const errBox = document.getElementById('reEnrollError');
+      const btn = document.getElementById('reEnrollSubmitBtn');
+
+      errBox.classList.add('hidden');
+      if (!name) {
+        errBox.textContent = 'Please enter your Full Name.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!isValidPhoneNumber(phone)) {
+        errBox.textContent = 'Mobile Number is required (at least 7 digits).';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const prevCardUrl = getActiveStampeeCardUrl();
+      const prevUniqueId = liveStampeeCardState?.uniqueId || extractStampeeUniqueId(prevCardUrl);
+      const prevStamps = liveStampeeCardState?.stamps || POINTS_FOR_FREE_DRINK;
+
+      btn.disabled = true;
+      btn.textContent = 'ENROLLING…';
+      try {
+        const issued = await registerStampeeCustomer(name, phone, email);
+        const digits = phone.replace(/\D/g, '').slice(-4) || '1000';
+        const isDifferentCard = !prevUniqueId || issued.uniqueId !== prevUniqueId;
+
+        if (isDifferentCard) {
+          recordCompletedCard(prevUniqueId, prevCardUrl, prevStamps);
+          state.member = { name, phone, email, cardUrl: issued.cardUrl, memberId: `LL-${digits}` };
+          state.reEnrollNotice = '';
+          state.lastCompletedCardUrl = prevCardUrl;
+          state.lastCompletedCardId = prevUniqueId;
+          safeStorageSet('laluna_stampee_member', state.member);
+          liveStampeeCardState = null;
+          await fetchStampeeLiveCard(issued.uniqueId, false);
+          syncProfileUI();
+          syncLoyaltyUI();
+          closeModal('reEnrollModal');
+          showToast('🎉 Re-enrolled! Your new Loyalty Card is ready.');
+        } else {
+          // Check if Stampee auto-reset the card for a new cycle
+          await fetchStampeeLiveCard(issued.uniqueId, false);
+          if (liveStampeeCardState && !isStampeeCardCompleted(liveStampeeCardState)) {
+            recordCompletedCard(`${prevUniqueId}-cycle-${Math.floor(Date.now() / 1000)}`, prevCardUrl, prevStamps);
+            state.reEnrollNotice = '';
+            syncLoyaltyUI();
+            closeModal('reEnrollModal');
+            showToast('🎉 Loyalty Card renewed! Ready for your next 8 stamps.');
+          } else {
+            // Archive completed card & switch to re-enrollment signup view
+            recordCompletedCard(prevUniqueId, prevCardUrl, prevStamps);
+            state.lastCompletedCardUrl = prevCardUrl;
+            state.lastCompletedCardId = prevUniqueId;
+            state.reEnrollNotice = `Your completed 8-stamp card (${prevUniqueId}) is still active on Stampee for this mobile number. Once Cafe staff redeems it, tap Create & Sync again — or re-enroll with another mobile/email or message Cafe staff for a fresh card.`;
+            state.member = { name, phone, email, cardUrl: '', memberId: `LL-${digits}` };
+            safeStorageSet('laluna_stampee_member', state.member);
+            liveStampeeCardState = null;
+            toggleNativeStampeeView(false);
+            syncLoyaltyUI();
+            closeModal('reEnrollModal');
+            showToast('Completed card archived — ready to enroll your new card!');
+          }
+        }
+      } catch (err) {
+        errBox.textContent = err.message || 'Unable to re-enroll with Stampee right now.';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'RE-ENROLL & ISSUE CARD ★';
+      }
+    }
+
+    async function restorePreviousLoyaltyCard() {
+      const url = state.lastCompletedCardUrl;
+      if (!isValidCustomerCardUrl(url)) return;
+      const name = state.member?.name || state.profile.name || 'LaLuna Member';
+      const phone = state.member?.phone || state.profile.phone || '';
+      const email = state.member?.email || '';
+      const digits = phone.replace(/\D/g, '').slice(-4) || '1000';
+      state.member = { name, phone, email, cardUrl: url, memberId: `LL-${digits}` };
+      state.reEnrollNotice = '';
+      safeStorageSet('laluna_stampee_member', state.member);
+      const uniqueId = extractStampeeUniqueId(url);
+      if (uniqueId) await fetchStampeeLiveCard(uniqueId, false);
+      syncLoyaltyUI();
+      showToast(`Restored completed card (${uniqueId}).`);
+    }
+
+    function messageStaffForNewCard() {
+      const memberName = document.getElementById('signupNameInput')?.value.trim() || state.member?.name || state.profile.name || 'LaLuna Member';
+      const memberPhone = document.getElementById('signupPhoneInput')?.value.trim() || state.member?.phone || state.profile.phone || '';
+      const completedId = state.lastCompletedCardId || '';
+      const msg = [
+        '🎟️ LALUNA LOYALTY RE-ENROLLMENT REQUEST',
+        'Hi LaLuna Grill + Cafe! I have completed my 8-stamp loyalty card and would like to re-enroll for a new loyalty card.',
+        '',
+        `👤 Name: ${memberName}`,
+        memberPhone ? `📱 Mobile: ${memberPhone}` : '',
+        completedId ? `🪪 Completed Card ID: ${completedId}` : ''
+      ].filter(Boolean).join('\n');
+      const url = `https://m.me/${FB_PAGE_USERNAME}?text=${encodeURIComponent(msg)}`;
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) window.location.href = url;
+    }
+
+    function renderLiveStampeeSummary() {
+      const cardUrl = getActiveStampeeCardUrl();
+      const uniqueId = extractStampeeUniqueId(cardUrl);
+      const countEl = document.getElementById('liveStampCountText');
+      const subEl = document.getElementById('liveStampSubText');
+      const badgeEl = document.getElementById('liveCardIdBadge');
+      const slotsEl = document.getElementById('liveStampSlots');
+      if (!countEl || !subEl || !badgeEl || !slotsEl) return;
+
+      const total = POINTS_FOR_FREE_DRINK;
+      const stamps = liveStampeeCardState?.stamps ?? 0;
+      const capped = Math.min(stamps, total);
+      const unlocked = stamps >= total;
+      const ownerName = liveStampeeCardState?.customerName || state.member?.name || state.profile.name || 'LaLuna Customer';
+
+      countEl.textContent = `${stamps} / ${total} STAMPS`;
+      subEl.textContent = unlocked
+        ? '8th Drink is FREE — Reward Unlocked!'
+        : `${total - capped} more stamp(s) — 8th Drink is FREE!`;
+      subEl.className = unlocked
+        ? 'text-[11px] font-extrabold text-emerald-400'
+        : 'text-[11px] font-semibold text-zinc-300';
+      badgeEl.textContent = uniqueId ? `ID: ${uniqueId}` : 'SYNCED';
+
+      let html = '';
+      for (let i = 1; i <= total; i++) {
+        const filled = i <= capped;
+        html += `<div class="h-7 rounded-full border flex items-center justify-center text-[10px] font-black ${
+          filled
+            ? 'bg-luna-orange border-luna-gold text-white shadow'
+            : 'bg-zinc-900/90 border-luna-border text-zinc-400'
+        }">${filled ? '✓' : i}</div>`;
+      }
+      html += `<div class="h-7 rounded-full border flex items-center justify-center text-[9px] font-black ${
+        unlocked
+          ? 'bg-luna-green/30 border-emerald-400 text-emerald-300 shadow'
+          : 'bg-amber-500/15 border-luna-gold/60 text-luna-gold'
+      }">☕ FREE</div>`;
+      slotsEl.innerHTML = html;
+
+      // Render Authentic Native Stampee Card (Front & Back QR + Activity Log)
+      const nativeTitle = document.getElementById('nativeStampeeTitle');
+      const nativeStatus = document.getElementById('nativeStampeeStatus');
+      const nativeSlots = document.getElementById('nativeStampeeSlots');
+      const nativeReward = document.getElementById('nativeStampeeReward');
+      const nativeIssued = document.getElementById('nativeStampeeIssuedTo');
+      const nativeVisit = document.getElementById('nativeStampeeLastVisit');
+      const nativeLogo = document.getElementById('nativeStampeeLogo');
+      const nativeBg = document.getElementById('nativeStampeeBg');
+      const qrImg = document.getElementById('nativeStampeeQrImg');
+      const qrOwner = document.getElementById('nativeStampeeQrOwner');
+      const qrId = document.getElementById('nativeStampeeQrId');
+      const histEl = document.getElementById('nativeStampeeHistory');
+      const extLink = document.getElementById('nativeStampeeExternalLink');
+
+      if (nativeTitle) nativeTitle.textContent = (liveStampeeCardState?.campaignName || 'LOYALTY CARD').toUpperCase();
+      if (nativeStatus) nativeStatus.textContent = (liveStampeeCardState?.status || 'ACTIVE').toUpperCase();
+      if (nativeLogo && liveStampeeCardState?.logoImageUrl) {
+        nativeLogo.src = liveStampeeCardState.logoImageUrl;
+      }
+      if (nativeBg) {
+        if (liveStampeeCardState?.backgroundImageUrl) {
+          nativeBg.src = liveStampeeCardState.backgroundImageUrl;
+          nativeBg.style.opacity = String(Math.max(0.08, Math.min(0.4, (liveStampeeCardState.backgroundOpacity || 22) / 100)));
+          nativeBg.classList.remove('hidden');
+        } else {
+          nativeBg.classList.add('hidden');
+        }
+      }
+      if (nativeSlots) {
+        let cardGrid = '';
+        for (let i = 1; i <= total; i++) {
+          const filled = i <= capped;
+          cardGrid += `<div class="w-12 h-12 rounded-full border-2 flex items-center justify-center font-black ${
+            filled
+              ? 'bg-[#FFEDD5] border-[#F15500] text-[#EA580C]'
+              : 'bg-[#FDBA74]/35 border-[#9A3412]/30 text-[#9A3412]/60 text-xs'
+          }">${filled ? '☕' : i}</div>`;
+        }
+        cardGrid += `<div class="w-12 h-12 rounded-full border-2 flex flex-col items-center justify-center font-black leading-none ${
+          unlocked
+            ? 'bg-[#16A34A] border-[#15803D] text-white'
+            : 'bg-[#FEF3C7] border-[#F15500] text-[#F15500]'
+        }"><span class="text-sm">🎁</span><span class="text-[8px] mt-0.5">FREE</span></div>`;
+        nativeSlots.innerHTML = cardGrid;
+      }
+      const isCompleted = isStampeeCardCompleted(liveStampeeCardState);
+      const isRedeemed = String(liveStampeeCardState?.status || '').trim().toLowerCase() === 'redeemed';
+      const bannerReEnrollBtn = document.getElementById('bannerReEnrollBtn');
+      const cardReEnrollSection = document.getElementById('cardReEnrollSection');
+      if (bannerReEnrollBtn) bannerReEnrollBtn.classList.toggle('hidden', !isCompleted);
+      if (cardReEnrollSection) cardReEnrollSection.classList.toggle('hidden', !isCompleted);
+
+      if (nativeReward) {
+        nativeReward.textContent = isRedeemed
+          ? '🏆 8-Stamp Card Redeemed! Re-enroll below to get a brand-new loyalty card.'
+          : (unlocked
+            ? '🎉 8-Stamp Card Completed! Claim your FREE 8th drink with Cafe staff, then re-enroll for a new card.'
+            : `Reward: 8th Drink FREE (${liveStampeeCardState?.rewardName || 'Free Drink'})`);
+      }
+      if (nativeIssued) nativeIssued.textContent = `Issued to ${ownerName}`;
+      if (nativeVisit) {
+        nativeVisit.textContent = liveStampeeCardState?.lastVisit
+          ? `Last visit: ${liveStampeeCardState.lastVisit}`
+          : 'Tap QR & Log for staff scanner';
+      }
+
+      const scanTarget = liveStampeeCardState?.qrScanUrl || (uniqueId ? `https://stampee.co/${STAMPEE_SLUG}/scan/${uniqueId}` : cardUrl);
+      if (qrImg && scanTarget) {
+        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(scanTarget)}`;
+      }
+      if (qrOwner) qrOwner.textContent = `Issued to ${ownerName}`;
+      if (qrId) qrId.textContent = uniqueId ? `Card ID: ${uniqueId}` : '';
+      if (extLink && cardUrl) extLink.href = cardUrl;
+      if (histEl) {
+        const items = liveStampeeCardState?.history || [];
+        if (items.length === 0) {
+          histEl.innerHTML = `<div class="text-zinc-500">No stamp activity yet — show this QR code to Cafe staff on your next order!</div>`;
+        } else {
+          histEl.innerHTML = items.slice(0, 6).map((item) => `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-zinc-100 last:border-0">
+              <div class="min-w-0">
+                <div class="font-bold text-zinc-900 truncate">${escapeHtml(item.title)}</div>
+                ${item.date ? `<div class="text-[10px] text-zinc-400">${escapeHtml(item.date)}</div>` : ''}
+              </div>
+              ${item.amount ? `<span class="font-black ${item.amount > 0 ? 'text-emerald-600' : 'text-red-500'}">${item.amount > 0 ? `+${item.amount}` : item.amount}</span>` : ''}
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function getActiveStampeeCardUrl() {
+      const customUrl = (state.member?.cardUrl || '').trim();
+      if (isValidCustomerCardUrl(customUrl)) return customUrl;
+      return '';
+    }
+
+    function refreshStampeeFrames(showFeedback = true) {
+      const cardUrl = getActiveStampeeCardUrl();
+      const uniqueId = extractStampeeUniqueId(cardUrl);
+      if (uniqueId) {
+        fetchStampeeLiveCard(uniqueId, showFeedback);
+      } else {
+        showToast('Complete the signup form to sync your card.');
+      }
+    }
+
+    function resetToStampeeSignup() {
+      if (state.member?.cardUrl) {
+        state.member.cardUrl = '';
+        safeStorageSet('laluna_stampee_member', state.member);
+      }
+      liveStampeeCardState = null;
+      toggleNativeStampeeView(false);
+      syncLoyaltyUI();
+      showToast('Ready for Stampee signup!');
+    }
+
+    function syncLoyaltyUI() {
+      const cardUrl = getActiveStampeeCardUrl();
+      const hasPersonalCard = isValidCustomerCardUrl(cardUrl);
+      const displayName = liveStampeeCardState?.customerName || state.member?.name || state.profile.name || 'LaLuna Customer';
+      const hasLinked = hasPersonalCard;
+
+      document.getElementById('headerPointsBadge').textContent = hasLinked ? 'My Card' : 'Rewards';
+      const headerBtn = document.getElementById('headerLoyaltyBtn');
+      headerBtn.className = hasLinked
+        ? 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-green/20 border border-emerald-500/60 hover:border-emerald-400 transition active:scale-95 text-xs font-extrabold text-emerald-400'
+        : 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-orange/60 hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white';
+
+      document.getElementById('modalMemberName').textContent = hasPersonalCard && state.member?.memberId
+        ? `${displayName} (${state.member.memberId})`
+        : displayName;
+      document.getElementById('modalMemberTier').textContent = hasPersonalCard
+        ? 'Synced live with Stampee • 7 Stamps = 8th Drink FREE'
+        : 'Sign up below — syncs straight to Stampee!';
+
+      const signupBox = document.getElementById('stampeeNativeSignupBox');
+      const cardBox = document.getElementById('stampeeSyncedCardBox');
+      const resetBtn = document.getElementById('resetSignupBtn');
+      const refreshBtn = document.getElementById('refreshStampeeBtn');
+      if (signupBox && cardBox) {
+        signupBox.classList.toggle('hidden', hasPersonalCard);
+        cardBox.classList.toggle('hidden', !hasPersonalCard);
+      }
+      if (resetBtn) resetBtn.classList.toggle('hidden', !hasPersonalCard);
+      if (refreshBtn) refreshBtn.classList.toggle('hidden', !hasPersonalCard);
+
+      const completedBadge = document.getElementById('completedCardsBadge');
+      if (completedBadge) {
+        const count = Array.isArray(state.completedCards) ? state.completedCards.length : 0;
+        if (count > 0) {
+          completedBadge.textContent = count === 1 ? '🏆 1 COMPLETED CARD' : `🏆 ${count} COMPLETED CARDS`;
+          completedBadge.classList.remove('hidden');
+        } else {
+          completedBadge.classList.add('hidden');
+        }
+      }
+
+      const noticeBox = document.getElementById('reEnrollNoticeBox');
+      const noticeText = document.getElementById('reEnrollNoticeText');
+      const restoreBtn = document.getElementById('restoreCompletedCardBtn');
+      if (noticeBox && noticeText) {
+        const showNotice = !hasPersonalCard && Boolean(state.reEnrollNotice);
+        noticeBox.classList.toggle('hidden', !showNotice);
+        if (showNotice) {
+          noticeText.textContent = state.reEnrollNotice;
+          if (restoreBtn) {
+            restoreBtn.classList.toggle('hidden', !isValidCustomerCardUrl(state.lastCompletedCardUrl));
+          }
+        }
+      }
+
+      if (!hasPersonalCard) {
+        const sName = document.getElementById('signupNameInput');
+        const sPhone = document.getElementById('signupPhoneInput');
+        const sEmail = document.getElementById('signupEmailInput');
+        if (sName && !sName.value) sName.value = state.member?.name || state.profile.name || '';
+        if (sPhone && !sPhone.value) sPhone.value = state.member?.phone || state.profile.phone || '';
+        if (sEmail && !sEmail.value && state.member?.email) sEmail.value = state.member.email;
+      } else {
+        renderLiveStampeeSummary();
+        const uniqueId = extractStampeeUniqueId(cardUrl);
+        if (uniqueId && (!liveStampeeCardState || liveStampeeCardState.uniqueId !== uniqueId)) {
+          fetchStampeeLiveCard(uniqueId, false);
+        }
+      }
+
+      const cartBanner = document.getElementById('cartLoyaltyBanner');
+      if (hasPersonalCard && state.member) {
+        cartBanner.innerHTML = `
+          <div class="text-emerald-400 font-extrabold">🎟️ <span class="text-white">${escapeHtml(state.member.memberId)}</span> • <span class="text-zinc-300 font-semibold">Synced with Stampee (7 stamps = 8th FREE)</span></div>
+          <button type="button" onclick="openLoyaltyModal()" class="text-luna-orangeLight underline font-extrabold shrink-0">View Card</button>`;
+      } else {
+        cartBanner.innerHTML = `
+          <div class="text-zinc-200 font-semibold">🎟️ <strong class="text-luna-gold font-black">Stampee Card:</strong> 7 stamps needed — 8th drink FREE!</div>
+          <button type="button" onclick="openLoyaltyModal()" class="px-2.5 py-1 rounded-lg bg-luna-orange text-white font-black shrink-0">Sign Up</button>`;
+      }
+    }
+
+    let stampeeAutoSyncTimer = null;
+
+    function syncActiveStampeeCardSilently() {
+      const uniqueId = extractStampeeUniqueId(getActiveStampeeCardUrl());
+      if (uniqueId) fetchStampeeLiveCard(uniqueId, false);
+    }
+
+    function ensureStampeeAutoSyncLoop() {
+      if (stampeeAutoSyncTimer) return;
+      stampeeAutoSyncTimer = setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        const modal = document.getElementById('loyaltyModal');
+        if (modal && !modal.classList.contains('hidden')) {
+          syncActiveStampeeCardSilently();
+        }
+      }, 10000);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        syncActiveStampeeCardSilently();
+      }
+    });
+    window.addEventListener('focus', () => {
+      syncActiveStampeeCardSilently();
+    });
+
+    function openLoyaltyModal(initialTab = 'card') {
+      syncLoyaltyUI();
+      syncActiveStampeeCardSilently();
+      ensureStampeeAutoSyncLoop();
+      switchRewardsModalTab(initialTab);
+      openModal('loyaltyModal');
+    }
+
+    function switchRewardsModalTab(tab) {
+      const isCard = tab === 'card';
+      document.getElementById('tabFreeDrinkCard').className = `py-2 rounded-lg text-xs font-extrabold transition ${isCard ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('tabStampeePass').className = `py-2 rounded-lg text-xs font-extrabold transition ${!isCard ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('rewardsCardPane').classList.toggle('hidden', !isCard);
+      document.getElementById('rewardsStampeePane').classList.toggle('hidden', isCard);
+      if (!isCard) {
+        document.getElementById('loyName').value = state.member?.name || state.profile.name || '';
+        document.getElementById('loyPhone').value = state.member?.phone || state.profile.phone || '';
+        const existingUrl = state.member?.cardUrl || '';
+        document.getElementById('loyCardUrl').value = isValidCustomerCardUrl(existingUrl) ? existingUrl : '';
+      }
+    }
+
+    async function handleNativeStampeeSignup(e) {
+      e.preventDefault();
+      const name = document.getElementById('signupNameInput').value.trim();
+      const phone = normalizePhoneInput(document.getElementById('signupPhoneInput').value);
+      const email = document.getElementById('signupEmailInput').value.trim();
+      const errBox = document.getElementById('stampeeSignupError');
+      const btn = document.getElementById('stampeeSignupBtn');
+
+      errBox.classList.add('hidden');
+      if (!name) {
+        errBox.textContent = 'Please enter your Full Name.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!isValidPhoneNumber(phone)) {
+        errBox.textContent = 'Mobile Number is required (please enter at least 7 digits).';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'SYNCING WITH STAMPEE…';
+      try {
+        const issued = await registerStampeeCustomer(name, phone, email);
+        const digits = phone.replace(/\D/g, '').slice(-4) || '1000';
+        state.member = { name, phone, email, cardUrl: issued.cardUrl, memberId: `LL-${digits}` };
+        state.reEnrollNotice = '';
+        safeStorageSet('laluna_stampee_member', state.member);
+        if (!state.profile.name || !state.profile.phone) {
+          state.profile = { name: state.profile.name || name, phone: state.profile.phone || phone };
+          safeStorageSet('laluna_guest_profile', state.profile);
+        }
+        await fetchStampeeLiveCard(issued.uniqueId, false);
+        syncProfileUI();
+        syncLoyaltyUI();
+        showToast(issued.outcome === 'redirect_existing' ? 'Existing Stampee card synced!' : 'Signed up & synced with Stampee!');
+      } catch (err) {
+        errBox.textContent = err.message || 'Unable to sync with Stampee right now.';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'CREATE & SYNC MY STAMPEE CARD ★';
+      }
+    }
+
+    async function handleStampeeLink(e) {
+      e.preventDefault();
+      const name = document.getElementById('loyName').value.trim();
+      const phone = normalizePhoneInput(document.getElementById('loyPhone').value);
+      const rawUrl = document.getElementById('loyCardUrl').value.trim();
+      if (!name || !isValidPhoneNumber(phone)) {
+        showToast('Full Name and valid Mobile Number (7+ digits) are required.');
+        return;
+      }
+
+      const btn = document.getElementById('loySaveBtn');
+      btn.disabled = true;
+      btn.textContent = 'SYNCING WITH STAMPEE…';
+      try {
+        let cardUrl = isValidCustomerCardUrl(rawUrl) ? rawUrl : '';
+        const email = state.member?.email || '';
+        if (!cardUrl) {
+          const issued = await registerStampeeCustomer(name, phone, email);
+          cardUrl = issued.cardUrl;
+        }
+        const digits = phone.replace(/\D/g, '').slice(-4) || '1000';
+        state.member = { name, phone, email, cardUrl, memberId: `LL-${digits}` };
+        safeStorageSet('laluna_stampee_member', state.member);
+        state.profile = { name, phone };
+        safeStorageSet('laluna_guest_profile', state.profile);
+        const uniqueId = extractStampeeUniqueId(cardUrl);
+        if (uniqueId) await fetchStampeeLiveCard(uniqueId, false);
+        syncProfileUI();
+        syncLoyaltyUI();
+        switchRewardsModalTab('card');
+        showToast(`Synced ${state.member.memberId} with Stampee!`);
+      } catch (err) {
+        showToast(err.message || 'Could not sync with Stampee right now.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'SAVE & SYNC STAMPEE CARD ★';
+      }
+    }
+
+    // MENU RENDERING
+    function renderCategories() {
+      document.getElementById('categoryTabs').innerHTML = CATEGORIES.map(cat => `
+        <button type="button" onclick="setCategory('${cat}')" class="px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all duration-200 active:scale-95 border ${
+          state.activeCategory === cat
+            ? 'bg-luna-orange text-white border-luna-orange shadow-lg shadow-luna-orange/25'
+            : 'bg-luna-card text-zinc-300 border-luna-border hover:text-white hover:border-zinc-500'
+        }">${cat}</button>
+      `).join('');
+    }
+
+    function setCategory(cat) {
+      state.activeCategory = cat;
+      renderCategories();
+      renderMenu();
+    }
+
+    function quickAddItem(e, id) {
+      e.stopPropagation();
+      const item = MENU_DATA.find(i => i.id === id);
+      if (!item) return;
+      if (item.variants || item.flavors || item.addOns) {
+        openItemModal(id);
+        return;
+      }
+      state.cart.push({
+        cartId: Date.now() + Math.random(),
+        name: item.name,
+        category: item.category,
+        unitPrice: item.price,
+        qty: 1,
+        details: ''
+      });
+      const btn = e.currentTarget;
+      btn.textContent = '✓';
+      btn.classList.add('bg-luna-green', 'scale-110');
+      setTimeout(() => { btn.textContent = '+'; btn.classList.remove('bg-luna-green', 'scale-110'); }, 800);
+      updateCartUI();
+      popCartIcon();
+      showToast(`Added ${item.name}`);
+    }
+
+    const MENU_VISUAL_MAP = {
+      sn1: { icon: '🍟', img: './assets/menu/menu_food_sn1.jpg', bg: 'from-amber-500/25 to-orange-500/10 border-amber-400/45' },
+      sn2: { icon: '🍱', img: './assets/menu/menu_food_sn2.jpg', bg: 'from-rose-500/25 to-orange-500/10 border-rose-400/45' },
+      sn3: { icon: '🌮', img: './assets/menu/menu_food_sn3.jpg', bg: 'from-amber-500/25 to-yellow-500/10 border-amber-400/45' },
+      sn4: { icon: '🌭', img: './assets/menu/menu_food_sn4.jpg', bg: 'from-yellow-500/25 to-orange-500/10 border-yellow-400/45' },
+      sn5: { icon: '🌶️', img: './assets/menu/menu_food_sn5.jpg', bg: 'from-red-500/25 to-orange-500/10 border-red-400/45' },
+      sn6: { icon: '🍔', img: './assets/menu/menu_food_sn6.jpg', bg: 'from-amber-500/25 to-orange-600/10 border-amber-400/45' },
+      sn7: { icon: '🥓', img: './assets/menu/menu_food_sn7.jpg', bg: 'from-orange-500/25 to-red-500/10 border-orange-400/45' },
+      pa1: { icon: '🍝', img: './assets/menu/menu_food_pa1.jpg', bg: 'from-yellow-400/25 to-amber-500/10 border-yellow-400/45' },
+      pa2: { icon: '🍤', img: './assets/menu/menu_food_pa2.jpg', bg: 'from-rose-500/25 to-red-500/10 border-rose-400/45' },
+      pa3: { icon: '🌿', img: './assets/menu/menu_food_pa3.jpg', bg: 'from-emerald-500/25 to-green-500/10 border-emerald-400/45' },
+      ma1: { icon: '🥘', img: './assets/menu/menu_food_ma1.jpg', bg: 'from-orange-500/25 to-amber-500/10 border-orange-400/45' },
+      ma3: { icon: '🍗', img: './assets/menu/menu_food_ma3.jpg', bg: 'from-orange-600/25 to-red-500/10 border-orange-500/45' },
+      rm1: { icon: '🍗', img: './assets/menu/menu_food_rm1.jpg', bg: 'from-orange-500/25 to-amber-600/10 border-orange-400/45' },
+      rm2: { icon: '🍖', img: './assets/menu/menu_food_rm2.jpg', bg: 'from-amber-500/25 to-orange-500/10 border-amber-400/45' },
+      rm3: { icon: '🍳', img: './assets/menu/menu_food_rm3.jpg', bg: 'from-yellow-400/25 to-orange-500/10 border-yellow-400/45' },
+      rm4: { icon: '🥩', img: './assets/menu/menu_food_rm4.jpg', bg: 'from-red-500/25 to-amber-600/10 border-amber-500/45' },
+      rm5: { icon: '🥟', img: './assets/menu/menu_food_rm5.jpg', bg: 'from-amber-400/25 to-yellow-500/10 border-amber-400/45' },
+      ao1: { icon: '🍚', img: './assets/menu/menu_food_ao1.jpg', bg: 'from-amber-200/25 to-yellow-500/10 border-amber-300/45' },
+      ao2: { icon: '🍛', img: './assets/menu/menu_food_ao2.jpg', bg: 'from-amber-400/25 to-orange-500/10 border-amber-400/50' },
+      cf1: { icon: '☕', img: './assets/menu/menu_food_cf1.jpg', bg: 'from-amber-700/30 to-stone-700/15 border-amber-500/40' },
+      cf2: { icon: '☕', img: './assets/menu/menu_food_cf2.jpg', bg: 'from-amber-500/25 to-stone-600/15 border-amber-400/45' },
+      cf3: { icon: '🥛', img: './assets/menu/menu_food_cf3.jpg', bg: 'from-amber-400/25 to-orange-400/10 border-amber-300/45' },
+      cf4: { icon: '☕', img: './assets/menu/menu_food_cf4.jpg', bg: 'from-yellow-400/25 to-amber-500/10 border-yellow-400/50' },
+      cf5: { icon: '🌰', img: './assets/menu/menu_food_cf5.jpg', bg: 'from-amber-600/25 to-orange-600/10 border-amber-500/45' },
+      cf6: { icon: '🍮', img: './assets/menu/menu_food_cf6.jpg', bg: 'from-amber-500/25 to-orange-500/10 border-amber-400/45' },
+      cf7: { icon: '🧂', img: './assets/menu/menu_food_cf7.jpg', bg: 'from-yellow-500/25 to-amber-500/10 border-amber-400/45' },
+      cf8: { icon: '☕', img: './assets/menu/menu_food_cf8.jpg', bg: 'from-orange-500/25 to-amber-500/10 border-orange-400/45' },
+      cf9: { icon: '🍫', img: './assets/menu/menu_food_cf9.jpg', bg: 'from-amber-700/30 to-orange-600/15 border-orange-500/45' },
+      cf10: { icon: '🤍', img: './assets/menu/menu_food_cf10.jpg', bg: 'from-amber-200/20 to-zinc-500/10 border-amber-200/40' },
+      ub1: { icon: '☕', img: './assets/menu/menu_food_ub1.jpg', bg: 'from-purple-500/30 to-violet-600/15 border-purple-400/55' },
+      ub2: { icon: '🟣', img: './assets/menu/menu_food_ub2.jpg', bg: 'from-fuchsia-500/25 to-purple-600/15 border-fuchsia-400/50' },
+      ub3: { icon: '🧋', img: './assets/menu/menu_food_ub3.jpg', bg: 'from-purple-500/30 to-indigo-600/15 border-purple-400/55' },
+      ub5: { icon: '🧀', img: './assets/menu/menu_food_ub5.jpg', bg: 'from-purple-600/30 to-amber-500/15 border-purple-400/55' },
+      ub4: { icon: '❄️', img: './assets/menu/menu_food_ub4.jpg', bg: 'from-violet-400/25 to-purple-500/15 border-violet-300/50' },
+      fr1: { icon: '🍪', img: './assets/menu/menu_food_fr1.jpg', bg: 'from-amber-500/25 to-orange-500/10 border-amber-400/50' },
+      fr2: { icon: '🍫', img: './assets/menu/menu_food_fr2.jpg', bg: 'from-orange-600/25 to-amber-700/15 border-orange-400/45' },
+      fr3: { icon: '🥤', img: './assets/menu/menu_food_fr3.jpg', bg: 'from-amber-400/25 to-orange-500/10 border-amber-400/45' },
+      fr4: { icon: '🧊', img: './assets/menu/menu_food_fr4.jpg', bg: 'from-amber-600/25 to-stone-700/15 border-amber-500/45' },
+      fr5: { icon: '❄️', img: './assets/menu/menu_food_fr5.jpg', bg: 'from-sky-400/25 to-indigo-400/10 border-sky-300/45' },
+      fs1: { icon: '🥭', img: './assets/menu/menu_food_fs1.jpg', bg: 'from-yellow-400/25 to-amber-500/10 border-yellow-400/50' },
+      fs2: { icon: '🥑', img: './assets/menu/menu_food_fs2.jpg', bg: 'from-emerald-400/25 to-green-500/10 border-emerald-400/50' },
+      fs3: { icon: '🥥', img: './assets/menu/menu_food_fs3.jpg', bg: 'from-teal-400/25 to-emerald-500/10 border-teal-400/45' },
+      mt1: { icon: '🧋', img: './assets/menu/menu_food_mt1.jpg', bg: 'from-purple-500/25 to-fuchsia-500/10 border-purple-400/50' },
+      mt2: { icon: '🧋', img: './assets/menu/menu_food_mt2.jpg', bg: 'from-amber-500/25 to-orange-500/10 border-amber-400/45' },
+      mt3: { icon: '🧋', img: './assets/menu/menu_food_mt3.jpg', bg: 'from-teal-400/25 to-emerald-500/10 border-teal-400/45' },
+      mt4: { icon: '🧋', img: './assets/menu/menu_food_mt4.jpg', bg: 'from-orange-600/25 to-amber-700/15 border-orange-400/45' },
+      mt5: { icon: '🍪', img: './assets/menu/menu_food_mt5.jpg', bg: 'from-zinc-400/25 to-zinc-600/15 border-zinc-300/45' },
+      ds1: { icon: '🍌', img: './assets/menu/menu_food_ds1.jpg', bg: 'from-yellow-300/25 to-amber-500/10 border-yellow-300/45' },
+      ds2: { icon: '🍧', img: './assets/menu/menu_food_ds2.jpg', bg: 'from-fuchsia-500/25 to-pink-500/10 border-fuchsia-400/50' },
+      ds3: { icon: '🍰', img: './assets/menu/menu_food_ds3.jpg', bg: 'from-amber-500/25 to-orange-600/15 border-amber-400/50' }
+    };
+
+    function renderMenu() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const container = document.getElementById('menuContainer');
+      const filtered = MENU_DATA.filter(item => {
+        const match = item.name.toLowerCase().includes(query) || item.category.toLowerCase().includes(query) || (item.desc || '').toLowerCase().includes(query);
+        if (!match) return false;
+        if (state.activeCategory === 'All') return true;
+        if (state.activeCategory === '★ Bestsellers') return item.bestseller;
+        return item.category === state.activeCategory;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="text-center py-16 text-zinc-400 font-bold animate-card">No menu items found for "${escapeHtml(query)}".</div>`;
+        return;
+      }
+
+      const grouped = filtered.reduce((acc, item) => {
+        (acc[item.category] = acc[item.category] || []).push(item);
+        return acc;
+      }, {});
+
+      let cardIndex = 0;
+      container.innerHTML = Object.entries(grouped).map(([cat, items]) => {
+        return `
+        <div>
+          <div class="flex items-center gap-2.5 mb-3">
+            <h2 class="text-lg sm:text-xl font-black uppercase tracking-wider text-luna-orangeLight">${escapeHtml(cat)}</h2>
+            <div class="h-px flex-1 bg-luna-border"></div>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
+            ${items.map(item => {
+              const delay = Math.min(cardIndex++ * 25, 280);
+              const priceLabel = item.variants
+                ? `₱${item.variants[0].price}–₱${item.variants[item.variants.length - 1].price}`
+                : `₱${item.price}`;
+              const isCustom = !!(item.variants || item.flavors || item.addOns);
+              const visual = MENU_VISUAL_MAP[item.id] || { icon: '🍽️', bg: 'from-orange-500/20 to-zinc-800/30 border-luna-orange/40' };
+              const visualContent = visual.img
+                ? `<img src="${visual.img}?v=16" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105"><div class="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-luna-card to-transparent"></div>`
+                : `<div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br ${visual.bg} border flex items-center justify-center text-5xl sm:text-6xl shadow-lg transition-transform duration-200 group-hover:scale-105">${visual.icon}</div>`;
+              return `
+                <div onclick="openItemModal('${item.id}')" style="animation-delay:${delay}ms" class="animate-card group bg-luna-card hover:bg-[#1f1f25] border ${item.bestseller ? 'border-amber-500/45' : 'border-luna-border'} hover:border-luna-orange/60 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-luna-orange/10 active:scale-[0.98] rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 flex flex-col">
+                  <div class="relative h-36 sm:h-40 w-full bg-[#17181C] flex items-center justify-center overflow-hidden">
+                    ${visualContent}
+                    ${item.bestseller ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-zinc-950/85 border border-amber-500/65 text-[9px] font-black text-luna-gold shadow">★ BEST</span>' : ''}
+                    <button type="button" onclick="quickAddItem(event, '${item.id}')" aria-label="Quick add ${escapeHtml(item.name)}" class="absolute top-2 right-2 w-8 h-8 rounded-xl bg-zinc-950/85 backdrop-blur-sm border border-luna-orange/75 group-hover:bg-luna-orange text-white flex items-center justify-center text-base font-black transition-all duration-200 active:scale-90 shadow">+</button>
+                  </div>
+                  <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
+                    <div class="space-y-1">
+                      <h3 class="font-black text-[15px] sm:text-[16.5px] text-white group-hover:text-luna-orangeLight transition leading-tight tracking-tight line-clamp-2">${escapeHtml(item.name)}</h3>
+                      ${item.desc ? `<p class="text-[11px] sm:text-[11.5px] text-zinc-400 line-clamp-2 leading-snug">${escapeHtml(item.desc)}</p>` : ''}
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5 pt-1">
+                      <div class="text-sm sm:text-[15px] font-black text-luna-orangeLight truncate">${priceLabel}</div>
+                      ${isCustom ? '<span class="px-1.5 py-0.5 rounded-full bg-zinc-900 border border-luna-border text-[8.5px] font-extrabold text-zinc-300 uppercase shrink-0">Options</span>' : ''}
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // ITEM CUSTOMIZATION MODAL
+    function openItemModal(id) {
+      const item = MENU_DATA.find(i => i.id === id);
+      if (!item) return;
+      state.modalItem = item;
+      state.modalQty = 1;
+      state.selectedVariantIdx = 0;
+      state.selectedFlavor = item.flavors ? item.flavors[0] : '';
+      state.selectedFlavor2 = item.flavors ? (item.flavors[1] || item.flavors[0]) : '';
+      state.selectedAddOns = [];
+      document.getElementById('modalCategory').textContent = item.category;
+      document.getElementById('modalTitle').textContent = item.name;
+      document.getElementById('modalDesc').textContent = item.desc || 'Freshly prepared upon order at LaLuna Grill + Cafe.';
+      document.getElementById('modalStar').classList.toggle('hidden', !item.bestseller);
+      renderModalOptions();
+      updateModalPrice();
+      openModal('itemModal');
+    }
+
+    function renderModalOptions() {
+      const item = state.modalItem;
+      const prevNotes = document.getElementById('itemNotes')?.value || '';
+      const is12Pcs = item.variants && item.variants[state.selectedVariantIdx]?.label.includes('12');
+      let html = '';
+
+      if (item.variants) {
+        html += `<div><label class="text-xs font-black uppercase tracking-wider text-zinc-300 block mb-2">CHOOSE OPTION</label><div class="grid grid-cols-2 gap-2">
+          ${item.variants.map((v, idx) => `<button type="button" onclick="selectVariant(${idx})" class="p-3 rounded-xl border text-sm font-extrabold flex justify-between items-center transition active:scale-95 ${state.selectedVariantIdx === idx ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}"><span>${escapeHtml(v.label)}</span><span class="text-luna-orangeLight font-black">₱${v.price}</span></button>`).join('')}
+        </div></div>`;
+      }
+
+      if (item.flavors) {
+        if (is12Pcs) {
+          html += `
+            <div class="animate-card">
+              <label class="text-xs font-black uppercase tracking-wider text-zinc-300 block mb-2">FLAVOR 1 (6 PCS)</label>
+              <div class="flex flex-wrap gap-2">
+                ${item.flavors.map(fl => `<button type="button" onclick="selectFlavor('${fl}')" class="px-3.5 py-2 rounded-xl border text-xs font-extrabold transition active:scale-95 ${state.selectedFlavor === fl ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}">${escapeHtml(fl)}</button>`).join('')}
+              </div>
+            </div>
+            <div class="animate-card">
+              <label class="text-xs font-black uppercase tracking-wider text-zinc-300 block mb-2">FLAVOR 2 (6 PCS)</label>
+              <div class="flex flex-wrap gap-2">
+                ${item.flavors.map(fl => `<button type="button" onclick="selectFlavor2('${fl}')" class="px-3.5 py-2 rounded-xl border text-xs font-extrabold transition active:scale-95 ${state.selectedFlavor2 === fl ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}">${escapeHtml(fl)}</button>`).join('')}
+              </div>
+            </div>`;
+        } else {
+          html += `<div><label class="text-xs font-black uppercase tracking-wider text-zinc-300 block mb-2">CHOOSE WING FLAVOR</label><div class="flex flex-wrap gap-2">
+            ${item.flavors.map(fl => `<button type="button" onclick="selectFlavor('${fl}')" class="px-3.5 py-2 rounded-xl border text-xs font-extrabold transition active:scale-95 ${state.selectedFlavor === fl ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-400'}">${escapeHtml(fl)}</button>`).join('')}
+          </div></div>`;
+        }
+      }
+
+      if (item.addOns && item.addOns.length) {
+        html += `<div><label class="text-xs font-black uppercase tracking-wider text-zinc-300 block mb-2">OPTIONAL ADD-ONS</label><div class="space-y-2">
+          ${item.addOns.map(addon => {
+            const active = state.selectedAddOns.includes(addon.label);
+            return `<button type="button" onclick="toggleAddOn('${escapeHtml(addon.label)}')" class="w-full p-3 rounded-xl border text-sm font-extrabold flex justify-between items-center transition active:scale-95 ${active ? 'border-luna-orange bg-luna-orange/15 text-white' : 'border-luna-border bg-zinc-900 text-zinc-300'}"><span class="flex items-center gap-2.5"><span class="w-5 h-5 rounded-md border flex items-center justify-center text-xs font-black ${active ? 'bg-luna-orange border-luna-orange text-white' : 'bg-luna-card border-luna-border text-transparent'}">✓</span><span>${escapeHtml(addon.label)}</span></span><span class="text-luna-orangeLight font-black">+₱${addon.price}</span></button>`;
+          }).join('')}
+        </div></div>`;
+      }
+
+      html += `<div><label class="text-xs font-black uppercase tracking-wider text-zinc-300 block mb-2">SPECIAL INSTRUCTIONS (OPTIONAL)</label><input id="itemNotes" type="text" placeholder="e.g. Less ice, extra calamansi..." class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange"></div>`;
+      document.getElementById('modalOptions').innerHTML = html;
+      const notesEl = document.getElementById('itemNotes');
+      if (notesEl && prevNotes) notesEl.value = prevNotes;
+    }
+
+    function selectVariant(idx) { state.selectedVariantIdx = idx; renderModalOptions(); updateModalPrice(); }
+    function selectFlavor(fl) { state.selectedFlavor = fl; renderModalOptions(); }
+    function selectFlavor2(fl) { state.selectedFlavor2 = fl; renderModalOptions(); }
+    function toggleAddOn(label) {
+      if (state.selectedAddOns.includes(label)) {
+        state.selectedAddOns = state.selectedAddOns.filter(a => a !== label);
+      } else {
+        state.selectedAddOns = [...state.selectedAddOns, label];
+      }
+      renderModalOptions();
+      updateModalPrice();
+    }
+    function adjustModalQty(delta) { state.modalQty = Math.max(1, state.modalQty + delta); updateModalPrice(); }
+    function getSelectedAddOnsTotal(item) {
+      if (!item?.addOns) return 0;
+      return item.addOns.filter(a => state.selectedAddOns.includes(a.label)).reduce((sum, a) => sum + a.price, 0);
+    }
+    function updateModalPrice() {
+      const baseUnit = state.modalItem.variants ? state.modalItem.variants[state.selectedVariantIdx].price : state.modalItem.price;
+      const unit = baseUnit + getSelectedAddOnsTotal(state.modalItem);
+      document.getElementById('modalQty').textContent = state.modalQty;
+      document.getElementById('modalPrice').textContent = `₱${unit * state.modalQty}`;
+    }
+
+    function confirmAddToCart() {
+      const item = state.modalItem;
+      const variant = item.variants ? item.variants[state.selectedVariantIdx] : null;
+      const is12Pcs = variant && variant.label.includes('12');
+      const chosenAddOns = item.addOns ? item.addOns.filter(a => state.selectedAddOns.includes(a.label)) : [];
+      const addOnsTotal = chosenAddOns.reduce((sum, a) => sum + a.price, 0);
+      const unitPrice = (variant ? variant.price : item.price) + addOnsTotal;
+      const notes = document.getElementById('itemNotes')?.value.trim() || '';
+      const details = [];
+      if (variant) details.push(variant.label);
+      if (item.flavors) {
+        if (is12Pcs) {
+          details.push(state.selectedFlavor === state.selectedFlavor2 ? `${state.selectedFlavor} (All 12 pcs)` : `${state.selectedFlavor} + ${state.selectedFlavor2}`);
+        } else {
+          details.push(state.selectedFlavor);
+        }
+      }
+      if (chosenAddOns.length) {
+        details.push(`Add-ons: ${chosenAddOns.map(a => a.label).join(', ')} (+₱${addOnsTotal})`);
+      }
+      if (notes) details.push(`Note: ${notes}`);
+
+      state.cart.push({
+        cartId: Date.now() + Math.random(),
+        name: item.name,
+        category: item.category,
+        unitPrice,
+        qty: state.modalQty,
+        details: details.join(' • ')
+      });
+      closeModal('itemModal');
+      updateCartUI();
+      popCartIcon();
+      showToast(`Added ${state.modalQty}x ${item.name}`);
+    }
+
+    // ORDER MODES & CART
+    function getTakeawayBoxSummary() {
+      if (state.orderMode !== 'pickup' && state.orderMode !== 'delivery') {
+        return { count: 0, fee: 0 };
+      }
+      const count = state.cart
+        .filter(i => TAKEAWAY_BOX_CATEGORIES.has(i.category))
+        .reduce((s, i) => s + i.qty, 0);
+      return { count, fee: count * TAKEAWAY_BOX_FEE_PER_ITEM };
+    }
+
+    function setOrderMode(mode) {
+      state.orderMode = mode;
+      ['dinein', 'pickup', 'delivery'].forEach(m => {
+        const active = m === mode;
+        const cap = m.charAt(0).toUpperCase() + m.slice(1);
+        document.getElementById('mode' + cap).className = `px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 whitespace-nowrap ${active ? 'bg-luna-orange text-white shadow' : 'text-zinc-400 hover:text-white'}`;
+        document.getElementById('cartMode' + cap).className = `py-1.5 rounded-lg text-[11px] font-extrabold transition ${active ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+      });
+      document.getElementById('dineinFields').classList.toggle('hidden', mode !== 'dinein');
+      document.getElementById('pickupFields').classList.toggle('hidden', mode !== 'pickup');
+      document.getElementById('deliveryFields').classList.toggle('hidden', mode !== 'delivery');
+
+      const banner = document.getElementById('modeBanner');
+      const modeLabel = document.getElementById('cartModeLabel');
+      const cashSub = document.getElementById('cashPaySubLabel');
+      if (mode === 'dinein') {
+        banner.innerHTML = `<span>🍽️ <strong class="text-white font-extrabold">ADVANCE DINE-IN:</strong> Reserve your table &amp; pre-order so your food is served fresh!</span><span class="text-emerald-400 font-black">NO DELIVERY FEE</span>`;
+        modeLabel.textContent = '🍽️ Advance Dine-in Reservation';
+        cashSub.textContent = 'Pay at Table';
+      } else if (mode === 'pickup') {
+        banner.innerHTML = `<span>🛍️ <strong class="text-white font-extrabold">SELF PICK-UP / TAKEOUT:</strong> Order ahead &amp; skip the line • <strong class="text-luna-gold font-extrabold">+₱5 box/food item</strong> (Snacks, Pasta, Rice Meals).</span><span class="text-emerald-400 font-black">READY IN 15–25 MINS</span>`;
+        modeLabel.textContent = '🛍️ Self Pick-up / Takeout Mode';
+        cashSub.textContent = 'Pay at Counter';
+      } else {
+        banner.innerHTML = `<span>🛵 Delivery fee <strong class="text-luna-orangeLight font-extrabold">confirmed in FB Messenger</strong> • <strong class="text-luna-gold font-extrabold">+₱5 box/food item</strong> (Snacks, Pasta, Rice Meals) • <strong class="text-luna-gold font-extrabold">Catarman, Brgy. Tangaro–Compol only.</strong></span><span class="text-emerald-400 font-black">TANGARO–COMPOL</span>`;
+        modeLabel.textContent = '🛵 Delivery Mode';
+        cashSub.textContent = 'Cash (COD)';
+      }
+      clearCheckoutError();
+      updateCartUI();
+    }
+
+    function setPickupType(type) {
+      state.pickupType = type;
+      const isAsap = type === 'asap';
+      document.getElementById('pickupAsapBtn').className = `py-2 rounded-xl text-xs font-extrabold border transition ${isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupSchedBtn').className = `py-2 rounded-xl text-xs font-extrabold border transition ${!isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupTimeBox').classList.toggle('hidden', isAsap);
+      clearCheckoutError();
+    }
+
+    function updateCartUI() {
+      const totalItems = state.cart.reduce((s, i) => s + i.qty, 0);
+      const subtotal = state.cart.reduce((s, i) => s + (i.unitPrice * i.qty), 0);
+      const takeawayBox = getTakeawayBoxSummary();
+      const grandTotal = subtotal + takeawayBox.fee;
+
+      document.getElementById('cartBadge').textContent = totalItems;
+      document.getElementById('cartBadge').classList.toggle('hidden', totalItems === 0);
+      document.getElementById('floatingCartBar').classList.toggle('hidden', totalItems === 0);
+      document.getElementById('floatCount').textContent = totalItems;
+      document.getElementById('floatTotal').textContent = `₱${grandTotal}`;
+      document.getElementById('floatPtsPreview').textContent = state.orderMode === 'delivery'
+        ? (takeawayBox.fee > 0 ? `Includes ₱${takeawayBox.fee} takeaway box • Delivery fee TBD` : 'Delivery fee TBD in FB Messenger')
+        : (takeawayBox.fee > 0 ? `Includes ₱${takeawayBox.fee} takeaway box (${takeawayBox.count} × ₱5)` : 'Staff stamps Stampee card on confirmation');
+
+      const list = document.getElementById('cartItemsList');
+      if (totalItems === 0) {
+        list.innerHTML = `<div class="text-center py-12 text-zinc-400 text-sm font-semibold">Your cart is empty.<br><span class="text-zinc-500 font-normal">Tap any item from the menu to start ordering!</span></div>`;
+        document.getElementById('checkoutForm').classList.add('hidden');
+        document.getElementById('cartFooter').classList.add('hidden');
+      } else {
+        const isTakeawayMode = state.orderMode === 'pickup' || state.orderMode === 'delivery';
+        list.innerHTML = state.cart.map((item, idx) => {
+          const boxFee = isTakeawayMode && TAKEAWAY_BOX_CATEGORIES.has(item.category)
+            ? item.qty * TAKEAWAY_BOX_FEE_PER_ITEM
+            : 0;
+          return `
+          <div class="bg-zinc-900 border border-luna-border rounded-xl p-3 flex justify-between items-center gap-2.5">
+            <div class="flex-1 min-w-0">
+              <div class="font-extrabold text-sm text-white truncate">${escapeHtml(item.name)}</div>
+              ${item.details ? `<div class="text-[11px] text-zinc-400 truncate">${escapeHtml(item.details)}</div>` : ''}
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-xs font-black text-luna-orangeLight">₱${item.unitPrice * item.qty}</span>
+                ${boxFee > 0 ? `<span class="text-[10px] font-bold text-luna-gold">+₱${boxFee} box</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center bg-luna-card border border-luna-border rounded-lg">
+                <button type="button" onclick="updateCartQty(${idx}, -1)" class="px-2.5 py-1 text-zinc-400 hover:text-white font-black active:scale-90 transition">−</button>
+                <span class="px-1.5 text-xs font-black text-white">${item.qty}</span>
+                <button type="button" onclick="updateCartQty(${idx}, 1)" class="px-2.5 py-1 text-zinc-400 hover:text-white font-black active:scale-90 transition">+</button>
+              </div>
+              <button type="button" onclick="removeCartItem(${idx})" title="Remove item" aria-label="Remove ${escapeHtml(item.name)}" class="p-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-400 hover:text-red-300 transition active:scale-90">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"/>
+                </svg>
+              </button>
+            </div>
+          </div>`;
+        }).join('');
+        document.getElementById('checkoutForm').classList.remove('hidden');
+        document.getElementById('cartFooter').classList.remove('hidden');
+      }
+
+      document.getElementById('sumSubtotal').textContent = `₱${subtotal}`;
+      const boxRow = document.getElementById('sumTakeawayBoxRow');
+      if (boxRow) {
+        boxRow.classList.toggle('hidden', takeawayBox.fee <= 0);
+        document.getElementById('sumTakeawayBoxLabel').textContent = `Takeaway Box (${takeawayBox.count} × ₱${TAKEAWAY_BOX_FEE_PER_ITEM})`;
+        document.getElementById('sumTakeawayBoxFee').textContent = `₱${takeawayBox.fee}`;
+      }
+      document.getElementById('sumDeliveryRow').classList.toggle('hidden', state.orderMode !== 'delivery');
+      document.getElementById('sumDelivery').textContent = 'Confirmed in FB Messenger';
+      document.getElementById('sumTotalLabel').textContent = state.orderMode === 'delivery' ? 'ITEMS TOTAL' : 'TOTAL';
+      document.getElementById('sumTotal').textContent = `₱${grandTotal}`;
+      syncLoyaltyUI();
+    }
+
+    function updateCartQty(idx, delta) {
+      if (!state.cart[idx]) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+      updateCartUI();
+      if (!document.getElementById('historyModal').classList.contains('hidden')) {
+        renderHistoryModalBody();
+      }
+    }
+
+    function removeCartItem(idx) {
+      const removed = state.cart[idx];
+      if (!removed) return;
+      state.cart.splice(idx, 1);
+      updateCartUI();
+      if (!document.getElementById('historyModal').classList.contains('hidden')) {
+        renderHistoryModalBody();
+      }
+      showToast(`Removed ${removed.name}`);
+    }
+
+    function selectPayment(method) {
+      state.paymentMethod = method;
+      document.querySelectorAll('.pay-btn').forEach(btn => {
+        const active = btn.dataset.pay === method;
+        btn.className = `pay-btn py-2.5 px-3 rounded-xl text-xs font-extrabold border transition active:scale-95 ${active ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-zinc-900 text-zinc-300'}`;
+      });
+    }
+
+    // DELIVERY MAP PINNING & GEOLOCATION
+    let deliveryMap = null;
+    let deliveryMarker = null;
+    let tempMapLat = 14.5995;
+    let tempMapLng = 120.9842;
+    let tempMapAddr = '';
+
+    async function reverseGeocodeWeb(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+        const data = await res.json();
+        return data.display_name || `Pinned Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+      } catch {
+        return `Pinned Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+      }
+    }
+
+    function syncPinnedDeliveryUI() {
+      const hasPin = state.pinnedLat !== null && state.pinnedLng !== null;
+      document.getElementById('clearPinBtn').classList.toggle('hidden', !hasPin);
+      document.getElementById('pinnedBadge').classList.toggle('hidden', !hasPin);
+      document.getElementById('openMapPickerLabel').textContent = hasPin ? 'CHANGE ON MAP' : 'PICK ON MAP';
+      if (hasPin) {
+        document.getElementById('pinnedBadgeText').textContent = `Pinned: ${state.pinnedLat.toFixed(5)}, ${state.pinnedLng.toFixed(5)}`;
+      }
+    }
+
+    function clearPinnedLocation() {
+      state.pinnedLat = null;
+      state.pinnedLng = null;
+      syncPinnedDeliveryUI();
+      showToast('Map pin cleared');
+    }
+
+    function pinCurrentBrowserLocation() {
+      if (!navigator.geolocation) {
+        showToast('Geolocation not supported — pick on map.');
+        openMapPickerModal();
+        return;
+      }
+      const btn = document.getElementById('pinGpsBtn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      showToast('Detecting your GPS location...');
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            state.pinnedLat = lat;
+            state.pinnedLng = lng;
+            const addr = await reverseGeocodeWeb(lat, lng);
+            document.getElementById('custAddress').value = addr;
+            clearCheckoutError();
+            syncPinnedDeliveryUI();
+            showToast('Location pinned!');
+          } finally {
+            btn.disabled = false;
+          }
+        },
+        () => {
+          btn.disabled = false;
+          showToast('GPS blocked or unavailable — tap Pick on Map.');
+          openMapPickerModal();
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function openMapPickerModal() {
+      openModal('mapPickerModal');
+      tempMapLat = state.pinnedLat ?? 14.5995;
+      tempMapLng = state.pinnedLng ?? 120.9842;
+      tempMapAddr = document.getElementById('custAddress').value.trim();
+
+      setTimeout(() => {
+        if (typeof L === 'undefined') {
+          document.getElementById('mapResolvedAddress').textContent = 'Map tiles unavailable offline — enter manual address below.';
+          return;
+        }
+        if (!deliveryMap) {
+          deliveryMap = L.map('deliveryLeafletMap').setView([tempMapLat, tempMapLng], 15);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+          }).addTo(deliveryMap);
+          deliveryMarker = L.marker([tempMapLat, tempMapLng], { draggable: true }).addTo(deliveryMap);
+
+          deliveryMarker.on('dragend', () => {
+            const p = deliveryMarker.getLatLng();
+            updateTempMapPin(p.lat, p.lng);
+          });
+          deliveryMap.on('click', (e) => {
+            updateTempMapPin(e.latlng.lat, e.latlng.lng);
+          });
+        } else {
+          deliveryMap.invalidateSize();
+          deliveryMarker.setLatLng([tempMapLat, tempMapLng]);
+          deliveryMap.setView([tempMapLat, tempMapLng], 15);
+        }
+        document.getElementById('mapResolvedCoords').textContent = `Pin: ${tempMapLat.toFixed(5)}, ${tempMapLng.toFixed(5)}`;
+        document.getElementById('mapResolvedAddress').textContent = tempMapAddr || 'Tap anywhere on the map or drag pin';
+      }, 100);
+    }
+
+    async function updateTempMapPin(lat, lng, presetAddress = '') {
+      tempMapLat = lat;
+      tempMapLng = lng;
+      if (deliveryMarker) deliveryMarker.setLatLng([lat, lng]);
+      if (deliveryMap) deliveryMap.setView([lat, lng], Math.max(deliveryMap.getZoom(), 16));
+      document.getElementById('mapResolvedCoords').textContent = `Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      if (presetAddress) {
+        tempMapAddr = presetAddress;
+        document.getElementById('mapResolvedAddress').textContent = presetAddress;
+      } else {
+        document.getElementById('mapResolvedAddress').textContent = 'Resolving street address...';
+        tempMapAddr = await reverseGeocodeWeb(lat, lng);
+        document.getElementById('mapResolvedAddress').textContent = tempMapAddr;
+      }
+    }
+
+    function pinGpsInsideMap() {
+      if (!navigator.geolocation) {
+        showToast('Geolocation not supported.');
+        return;
+      }
+      showToast('Detecting GPS...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => updateTempMapPin(pos.coords.latitude, pos.coords.longitude),
+        () => showToast('Unable to get GPS — tap directly on map.'),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    async function searchAddressOnMap() {
+      const q = document.getElementById('mapSearchInput').value.trim();
+      if (!q) return;
+      document.getElementById('mapResolvedAddress').textContent = `Searching "${q}"...`;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`);
+        const arr = await res.json();
+        if (arr && arr.length > 0) {
+          updateTempMapPin(parseFloat(arr[0].lat), parseFloat(arr[0].lon), arr[0].display_name || q);
+        } else {
+          document.getElementById('mapResolvedAddress').textContent = 'Place not found — tap directly on the map.';
+        }
+      } catch {
+        document.getElementById('mapResolvedAddress').textContent = 'Search unavailable — tap directly on the map.';
+      }
+    }
+
+    function confirmMapPinSelection() {
+      state.pinnedLat = tempMapLat;
+      state.pinnedLng = tempMapLng;
+      const addrText = tempMapAddr || `Pinned Location (${tempMapLat.toFixed(5)}, ${tempMapLng.toFixed(5)})`;
+      document.getElementById('custAddress').value = addrText;
+      clearCheckoutError();
+      syncPinnedDeliveryUI();
+      closeModal('mapPickerModal');
+      showToast('Delivery location pinned!');
+    }
+
+    function formatTime12h(t) {
+      if (!t) return '';
+      const [h, m] = t.split(':');
+      const hr = parseInt(h, 10);
+      return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`;
+    }
+
+    function clearCheckoutError() {
+      const banner = document.getElementById('checkoutErrorBanner');
+      if (banner) {
+        banner.textContent = '';
+        banner.classList.add('hidden');
+      }
+    }
+
+    function showCheckoutError(msg, focusElementId) {
+      const banner = document.getElementById('checkoutErrorBanner');
+      if (banner) {
+        banner.textContent = msg;
+        banner.classList.remove('hidden');
+      }
+      showToast(msg);
+      if (focusElementId) {
+        const el = document.getElementById(focusElementId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => el.focus?.(), 150);
+        }
+      }
+    }
+
+    let isSubmittingWebOrder = false;
+
+    function sendOrderToMessenger() {
+      if (isSubmittingWebOrder) return;
+      clearCheckoutError();
+
+      if (!state.cart.length) {
+        showCheckoutError('Your cart is empty. Add an item first.');
+        return;
+      }
+
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      if (!name || !phone) {
+        showCheckoutError('Please enter your Full Name and Mobile Number.', !name ? 'custName' : 'custPhone');
+        return;
+      }
+
+      let modeHeader = '';
+      let modeDetails = '';
+      if (state.orderMode === 'dinein') {
+        const dDate = document.getElementById('dineDate').value;
+        const dTime = document.getElementById('dineTime').value;
+        const dPax = document.getElementById('dinePax').value;
+        const dSeat = document.getElementById('dineSeating').value;
+        if (!dDate || !dTime || !dPax) {
+          showCheckoutError('Please select Arrival Date, Time, and Guests.', !dDate ? 'dineDate' : (!dTime ? 'dineTime' : 'dinePax'));
+          return;
+        }
+        modeHeader = '🍽️ ADVANCE DINE-IN';
+        modeDetails = `📅 Date: ${dDate}\n⏰ Arrival Time: ${formatTime12h(dTime)}\n👥 Guests: ${dPax} pax\n🪑 Seating: ${dSeat}`;
+      } else if (state.orderMode === 'pickup') {
+        let pTimeText = 'ASAP (15–20 mins)';
+        if (state.pickupType === 'scheduled') {
+          const pTime = document.getElementById('pickupTime').value;
+          if (!pTime) {
+            showCheckoutError('Please select your Preferred Pick-up Time.', 'pickupTime');
+            return;
+          }
+          pTimeText = formatTime12h(pTime);
+        }
+        modeHeader = '🛍️ SELF PICK-UP';
+        modeDetails = `⏰ Pick-up Time: ${pTimeText}`;
+      } else {
+        const address = document.getElementById('custAddress').value.trim();
+        const notes = document.getElementById('deliveryNotes').value.trim();
+        const hasPin = state.pinnedLat !== null && state.pinnedLng !== null;
+        if (!address && !hasPin) {
+          showCheckoutError('Please pin your location on the map or enter your Delivery Address.', 'custAddress');
+          return;
+        }
+        const resolvedAddr = address || `Pinned Location (${state.pinnedLat.toFixed(5)}, ${state.pinnedLng.toFixed(5)})`;
+        const pinLine = hasPin ? `\n📌 Map Pin: https://maps.google.com/?q=${state.pinnedLat.toFixed(6)},${state.pinnedLng.toFixed(6)}` : '';
+        modeHeader = '🛵 DELIVERY';
+        modeDetails = `📍 Address: ${resolvedAddr}${pinLine}${notes ? `\n📝 Rider Notes: ${notes}` : ''}`;
+      }
+
+      isSubmittingWebOrder = true;
+      const sendBtn = document.getElementById('sendOrderBtn');
+      if (sendBtn) sendBtn.disabled = true;
+
+      try {
+        // Save customer profile for future guest convenience
+        state.profile = { name, phone };
+        safeStorageSet('laluna_guest_profile', state.profile);
+
+        const ref = '#LL-' + Math.floor(1000 + Math.random() * 9000);
+        const subtotal = state.cart.reduce((s, i) => s + (i.unitPrice * i.qty), 0);
+        const takeawayBox = getTakeawayBoxSummary();
+        const grandTotal = subtotal + takeawayBox.fee;
+        const itemsLines = state.cart.map(i => `• ${i.qty}x ${i.name} — ₱${i.unitPrice * i.qty}${i.details ? `\n   (${i.details})` : ''}`).join('\n');
+        const paymentLabel = state.paymentMethod === 'Cash'
+          ? `Cash (${document.getElementById('cashPaySubLabel').textContent})`
+          : 'GCash/QRPh';
+        const loyaltyLine = state.member ? `\n🎟️ Stampee Member: ${state.member.memberId} (${state.member.phone})` : '';
+        const takeawayBoxSummaryLine = takeawayBox.fee > 0
+          ? `\nTakeaway Box (${takeawayBox.count} food item${takeawayBox.count === 1 ? '' : 's'} × ₱${TAKEAWAY_BOX_FEE_PER_ITEM}): ₱${takeawayBox.fee}`
+          : '';
+        const deliverySummaryLine = state.orderMode === 'delivery'
+          ? '\nDelivery Area: Catarman only (Brgy. Tangaro–Compol)\nDelivery Fee: Confirmed in FB Messenger upon order confirmation'
+          : '';
+        const totalSummaryLine = state.orderMode === 'delivery'
+          ? `ITEMS TOTAL: ₱${grandTotal} (+ Delivery Fee TBD in Messenger)`
+          : `TOTAL: ₱${grandTotal}`;
+
+        const orderMessage =
+`🔥 LALUNA GRILL + CAFE — NEW ORDER 🔥
+Ref: ${ref}
+Type: ${modeHeader}
+
+👤 Customer: ${name}
+📱 Mobile: ${phone}${loyaltyLine}
+${modeDetails}
+
+📋 ORDER ITEMS:
+${itemsLines}
+
+💰 SUMMARY:
+Subtotal: ₱${subtotal}${takeawayBoxSummaryLine}${deliverySummaryLine}
+${totalSummaryLine}
+💳 Payment: ${paymentLabel}
+🎟️ Stampee Card: Staff will add stamp upon confirmation`;
+
+        // Save to Order History with initial Pending status for real-time Cafe staff tracking
+        const orderId = 'ord_' + Date.now() + '_' + Math.floor(100 + Math.random() * 900);
+        state.orders.unshift({
+          id: orderId,
+          ref,
+          mode: modeHeader,
+          modeKey: state.orderMode,
+          total: grandTotal,
+          itemSummary: state.cart.map(i => `${i.qty}x ${i.name}`).join(', '),
+          slip: orderMessage,
+          status: 'pending',
+          nextUpdateAt: Date.now() + SIMULATED_CONFIRM_DELAY_MS,
+          date: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        });
+        if (state.orders.length > 30) state.orders.length = 30;
+        safeStorageSet('laluna_order_history', state.orders);
+        ensureStaffStatusSimulationLoop();
+
+        state.lastOrderText = orderMessage;
+        state.lastMessengerUrl = `https://m.me/${FB_PAGE_USERNAME}?text=${encodeURIComponent(orderMessage)}`;
+
+        const shareBtn = document.getElementById('shareMessengerDirectBtn');
+        if (shareBtn) {
+          shareBtn.classList.toggle('hidden', typeof navigator.share !== 'function');
+        }
+
+        document.getElementById('orderRef').textContent = ref;
+        document.getElementById('orderSlipPreview').textContent = orderMessage;
+        document.getElementById('orderPointsBadge').textContent = '🎟️ Cafe staff will stamp your Stampee card upon confirmation!';
+
+        state.cart = [];
+        syncProfileUI();
+        updateCartUI();
+        updateHeaderLiveOrderIndicator();
+        closeModal('cartModal');
+        openModal('successModal');
+
+        // Launch https://m.me/laluna.cmg?text=<entire order details> immediately on tap
+        let popupOpened = null;
+        try {
+          popupOpened = window.open(state.lastMessengerUrl, '_blank', 'noopener,noreferrer');
+        } catch {
+          popupOpened = null;
+        }
+        if (!popupOpened) {
+          window.location.assign(state.lastMessengerUrl);
+        }
+        showToast(`Order ${ref} pre-filled in m.me/laluna.cmg!`);
+      } finally {
+        isSubmittingWebOrder = false;
+        if (sendBtn) sendBtn.disabled = false;
+      }
+    }
+
+    // REAL-TIME CAFE STAFF ORDER STATUS SIMULATION
+    const SIMULATED_CONFIRM_DELAY_MS = 8000;
+    const SIMULATED_READY_DELAY_MS = 10000;
+    const SIMULATED_DELIVERY_PREP_DELAY_MS = 25 * 60 * 1000; // 20–30 mins prep after Messenger confirmation
+    let staffStatusSimInterval = null;
+
+    function formatCountdownTime(totalSeconds) {
+      if (totalSeconds >= 60) {
+        const mins = Math.floor(totalSeconds / 60);
+        const secs = String(totalSeconds % 60).padStart(2, '0');
+        return `${mins}m ${secs}s`;
+      }
+      return `${totalSeconds}s`;
+    }
+
+    function resolveOrderModeKey(ord) {
+      if (ord.modeKey) return ord.modeKey;
+      const m = String(ord.mode || '').toLowerCase();
+      if (m.includes('pick-up') || m.includes('pickup')) return 'pickup';
+      if (m.includes('dine')) return 'dinein';
+      return 'delivery';
+    }
+
+    function normalizeOrderStatus(raw) {
+      const s = String(raw || 'pending').toLowerCase().trim();
+      if (s === 'confirmed' || s === 'ready' || s === 'completed' || s === 'cancelled') return s;
+      return 'pending';
+    }
+
+    function getOrderStatusMeta(status, modeKey) {
+      const readyLabel = modeKey === 'pickup'
+        ? 'Ready for Pickup'
+        : (modeKey === 'dinein' ? 'Ready to Serve' : 'Out for Delivery');
+      const readyMsg = modeKey === 'pickup'
+        ? 'Your order is freshly packed & ready for pickup at the counter!'
+        : (modeKey === 'dinein'
+          ? 'Your order is freshly prepared & ready at your table!'
+          : 'Your order is Out for Delivery! Rider is on the way to your location.');
+      switch (status) {
+        case 'confirmed':
+          return {
+            stepIndex: 1,
+            label: 'Confirmed',
+            readyLabel,
+            badgeClass: 'bg-orange-500/15 border-orange-400/50 text-luna-orangeLight',
+            dotClass: 'bg-luna-orangeLight',
+            borderClass: 'border-orange-500/40',
+            textClass: 'text-luna-orangeLight',
+            message: modeKey === 'delivery'
+              ? 'Received through Messenger! Preparing your order — usually takes 20–30 mins before Out for Delivery.'
+              : 'Cafe staff confirmed! Kitchen & barista are preparing your order.',
+            nextStatus: 'ready',
+            nextActionLabel: modeKey === 'delivery' ? null : `Simulate Staff: ${readyLabel}`
+          };
+        case 'ready':
+          return {
+            stepIndex: 2,
+            label: readyLabel,
+            readyLabel,
+            badgeClass: 'bg-emerald-500/15 border-emerald-400/50 text-emerald-400',
+            dotClass: 'bg-emerald-400',
+            borderClass: 'border-emerald-500/45',
+            textClass: 'text-emerald-400',
+            message: readyMsg,
+            nextStatus: null,
+            nextActionLabel: null
+          };
+        case 'completed':
+          return {
+            stepIndex: 3,
+            label: 'Completed',
+            readyLabel,
+            badgeClass: 'bg-emerald-500/15 border-emerald-400/45 text-emerald-400',
+            dotClass: 'bg-emerald-400',
+            borderClass: 'border-luna-border',
+            textClass: 'text-emerald-400',
+            message: 'Order received — thank you for choosing LaLuna Grill + Cafe!',
+            nextStatus: null,
+            nextActionLabel: null
+          };
+        case 'cancelled':
+          return {
+            stepIndex: -1,
+            label: 'Cancelled',
+            readyLabel,
+            badgeClass: 'bg-red-500/15 border-red-400/45 text-red-400',
+            dotClass: 'bg-red-400',
+            borderClass: 'border-luna-border',
+            textClass: 'text-red-400',
+            message: 'This order was cancelled.',
+            nextStatus: null,
+            nextActionLabel: null
+          };
+        default:
+          return {
+            stepIndex: 0,
+            label: 'Pending',
+            readyLabel,
+            badgeClass: 'bg-amber-500/15 border-amber-400/50 text-luna-gold',
+            dotClass: 'bg-luna-gold',
+            borderClass: 'border-amber-500/40',
+            textClass: 'text-luna-gold',
+            message: modeKey === 'delivery'
+              ? 'Sent via Messenger — waiting for Cafe staff to receive & confirm (20–30 mins prep once confirmed).'
+              : 'Order sent to LaLuna counter — waiting for staff confirmation…',
+            nextStatus: 'confirmed',
+            nextActionLabel: 'Simulate Staff: Confirm Order'
+          };
+      }
+    }
+
+    function updateHeaderLiveOrderIndicator() {
+      const liveDot = document.getElementById('headerOrdersLiveDot');
+      if (!liveDot) return;
+      const hasLive = state.orders.some(o => {
+        const s = normalizeOrderStatus(o.status);
+        return s === 'pending' || s === 'confirmed' || s === 'ready';
+      });
+      liveDot.classList.toggle('hidden', !hasLive);
+    }
+
+    function saveOrderHistoryState() {
+      safeStorageSet('laluna_order_history', state.orders);
+      updateHeaderLiveOrderIndicator();
+      const modal = document.getElementById('historyModal');
+      if (modal && !modal.classList.contains('hidden')) {
+        renderHistoryModalBody();
+      }
+    }
+
+    function advanceOrderToStatus(ord, targetStatus, notify = true) {
+      const modeKey = resolveOrderModeKey(ord);
+      ord.status = targetStatus;
+      if (targetStatus === 'confirmed') {
+        const prepDelay = modeKey === 'delivery' ? SIMULATED_DELIVERY_PREP_DELAY_MS : SIMULATED_READY_DELAY_MS;
+        ord.nextUpdateAt = Date.now() + prepDelay;
+      } else {
+        ord.nextUpdateAt = null;
+      }
+      saveOrderHistoryState();
+      if (notify) {
+        const meta = getOrderStatusMeta(targetStatus, modeKey);
+        if (targetStatus === 'confirmed') {
+          showToast(
+            modeKey === 'delivery'
+              ? `${ord.ref} received in Messenger! Prep takes 20–30 mins before Out for Delivery.`
+              : `Cafe staff confirmed ${ord.ref} — now preparing!`
+          );
+        } else if (targetStatus === 'ready') {
+          showToast(`${ord.ref} is now ${meta.label}!`);
+        } else if (targetStatus === 'completed') {
+          showToast(`${ord.ref} marked completed`);
+        } else if (targetStatus === 'cancelled') {
+          showToast(`${ord.ref} cancelled`);
+        }
+      }
+    }
+
+    function tickStaffStatusSimulations() {
+      const now = Date.now();
+      let hasInFlight = false;
+      let changed = false;
+
+      state.orders.forEach(ord => {
+        const modeKey = resolveOrderModeKey(ord);
+        const status = normalizeOrderStatus(ord.status);
+        if (ord.status !== status) {
+          ord.status = status;
+          changed = true;
+        }
+        if (status === 'pending' || status === 'confirmed') {
+          hasInFlight = true;
+          if (!ord.nextUpdateAt) {
+            const delayMs = status === 'pending'
+              ? SIMULATED_CONFIRM_DELAY_MS
+              : (modeKey === 'delivery' ? SIMULATED_DELIVERY_PREP_DELAY_MS : SIMULATED_READY_DELAY_MS);
+            ord.nextUpdateAt = now + delayMs;
+            changed = true;
+          }
+          if (now >= ord.nextUpdateAt) {
+            const nextStatus = status === 'pending' ? 'confirmed' : 'ready';
+            advanceOrderToStatus(ord, nextStatus, true);
+            changed = false; // already saved inside advanceOrderToStatus
+          }
+        }
+      });
+
+      if (changed) {
+        saveOrderHistoryState();
+      } else {
+        const modal = document.getElementById('historyModal');
+        if (modal && !modal.classList.contains('hidden') && hasInFlight) {
+          renderHistoryModalBody();
+        }
+      }
+
+      if (!hasInFlight && staffStatusSimInterval) {
+        clearInterval(staffStatusSimInterval);
+        staffStatusSimInterval = null;
+      }
+    }
+
+    function ensureStaffStatusSimulationLoop() {
+      const hasInFlight = state.orders.some(ord => {
+        const s = normalizeOrderStatus(ord.status);
+        return s === 'pending' || s === 'confirmed';
+      });
+      updateHeaderLiveOrderIndicator();
+      if (!hasInFlight) return;
+      if (!staffStatusSimInterval) {
+        staffStatusSimInterval = setInterval(tickStaffStatusSimulations, 1000);
+      }
+    }
+
+    function simulateNextStaffUpdate(idx) {
+      const ord = state.orders[idx];
+      if (!ord) return;
+      const status = normalizeOrderStatus(ord.status);
+      const nextStatus = status === 'pending' ? 'confirmed' : (status === 'confirmed' ? 'ready' : null);
+      if (!nextStatus) return;
+      advanceOrderToStatus(ord, nextStatus, true);
+      ensureStaffStatusSimulationLoop();
+    }
+
+    function markHistoryOrderStatus(idx, newStatus) {
+      const ord = state.orders[idx];
+      if (!ord) return;
+      const current = normalizeOrderStatus(ord.status);
+      if (current === 'completed' || current === 'cancelled') return;
+      advanceOrderToStatus(ord, newStatus, true);
+    }
+
+    // ORDER HISTORY & ACTIVE CART MODAL
+    function renderHistoryModalBody() {
+      const container = document.getElementById('historyList');
+      let html = '';
+
+      if (state.cart.length) {
+        const cartSubtotal = state.cart.reduce((s, i) => s + (i.unitPrice * i.qty), 0);
+        const takeawayBox = getTakeawayBoxSummary();
+        const cartTotal = cartSubtotal + takeawayBox.fee;
+        html += `
+          <div class="space-y-2 pb-3 border-b border-luna-border">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-black uppercase tracking-wider text-emerald-400">Current Cart</span>
+              <span class="text-xs font-black text-luna-orangeLight">₱${cartTotal}</span>
+            </div>
+            ${state.cart.map((item, idx) => `
+              <div class="rounded-xl bg-zinc-900 border border-luna-border p-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="font-extrabold text-xs text-white truncate">${item.qty}x ${escapeHtml(item.name)}</div>
+                  ${item.details ? `<div class="text-[10px] text-zinc-400 truncate">${escapeHtml(item.details)}</div>` : ''}
+                  <div class="text-[11px] font-black text-luna-orangeLight mt-0.5">₱${item.unitPrice * item.qty}</div>
+                </div>
+                <button type="button" onclick="removeCartItem(${idx})" title="Remove item" aria-label="Remove ${escapeHtml(item.name)}" class="p-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-400 hover:text-red-300 transition active:scale-90 shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>`).join('')}
+            ${takeawayBox.fee > 0 ? `<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/35 text-[11px] font-bold text-luna-gold"><span>Takeaway Box (${takeawayBox.count} food item${takeawayBox.count === 1 ? '' : 's'} × ₱${TAKEAWAY_BOX_FEE_PER_ITEM})</span><span>+₱${takeawayBox.fee}</span></div>` : ''}
+            <button type="button" onclick="closeModal('historyModal'); openCart();" class="w-full py-2.5 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-black transition active:scale-95">REVIEW &amp; CHECKOUT • ₱${cartTotal}</button>
+          </div>`;
+      }
+
+      if (!state.orders.length) {
+        if (!state.cart.length) {
+          html += `<div class="text-center py-12 text-zinc-400 text-sm font-semibold">No orders placed yet.<br><span class="text-zinc-500 font-normal">Your Messenger orders will appear here with real-time Cafe staff tracking.</span></div>`;
+        }
+      } else {
+        const now = Date.now();
+        html += state.orders.map((ord, idx) => {
+          const modeKey = resolveOrderModeKey(ord);
+          const status = normalizeOrderStatus(ord.status);
+          const meta = getOrderStatusMeta(status, modeKey);
+          const isLive = status === 'pending' || status === 'confirmed' || status === 'ready';
+          const remainingSec = (ord.nextUpdateAt && (status === 'pending' || status === 'confirmed'))
+            ? Math.max(1, Math.ceil((ord.nextUpdateAt - now) / 1000))
+            : null;
+          const step2Done = meta.stepIndex >= 1;
+          const step3Done = meta.stepIndex >= 2;
+          const readyShort = modeKey === 'pickup' ? 'Ready for Pickup' : (modeKey === 'dinein' ? 'Ready to Serve' : 'Out for Delivery');
+          const countdownText = remainingSec
+            ? (status === 'pending'
+              ? `Confirming in ${formatCountdownTime(remainingSec)}`
+              : (modeKey === 'delivery'
+                ? `20–30m prep • ${formatCountdownTime(remainingSec)}`
+                : `Ready in ${formatCountdownTime(remainingSec)}`))
+            : null;
+          const readyPillText = modeKey === 'delivery' ? 'OUT FOR DELIVERY' : 'READY NOW';
+
+          const trackerHtml = status === 'cancelled' ? '' : `
+            <div class="rounded-xl bg-[#121216] border ${meta.borderClass} p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider ${meta.textClass}">
+                  ${isLive ? `<span class="w-2 h-2 rounded-full ${meta.dotClass} animate-pulse"></span>` : ''}
+                  ${isLive ? 'LIVE CAFE STAFF TRACKER' : 'ORDER PROGRESS'}
+                </span>
+                ${countdownText ? `<span class="px-2 py-0.5 rounded-full border ${meta.badgeClass} text-[10px] font-extrabold">${countdownText}</span>` : (status === 'ready' ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-[10px] font-black text-emerald-400">${readyPillText}</span>` : '')}
+              </div>
+              <div class="flex items-start gap-1">
+                <div class="flex-1 flex flex-col items-center text-center gap-1">
+                  <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black ${meta.stepIndex > 0 ? 'bg-amber-400 text-zinc-950' : 'bg-amber-500/20 border border-amber-400 text-amber-300'}">${meta.stepIndex > 0 ? '✓' : '1'}</div>
+                  <span class="text-[9.5px] font-extrabold ${meta.stepIndex >= 0 ? 'text-white' : 'text-zinc-500'}">Pending</span>
+                </div>
+                <div class="w-8 h-0.5 mt-3 rounded-full ${step2Done ? 'bg-luna-orangeLight' : 'bg-zinc-700'} transition-colors"></div>
+                <div class="flex-1 flex flex-col items-center text-center gap-1">
+                  <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black ${meta.stepIndex > 1 ? 'bg-luna-orangeLight text-zinc-950' : (meta.stepIndex === 1 ? 'bg-orange-500/20 border border-luna-orangeLight text-luna-orangeLight' : 'bg-zinc-800 border border-zinc-700 text-zinc-500')}">${meta.stepIndex > 1 ? '✓' : '2'}</div>
+                  <span class="text-[9.5px] font-extrabold ${step2Done ? 'text-white' : 'text-zinc-500'}">Confirmed</span>
+                </div>
+                <div class="w-8 h-0.5 mt-3 rounded-full ${step3Done ? 'bg-emerald-400' : 'bg-zinc-700'} transition-colors"></div>
+                <div class="flex-[1.2] flex flex-col items-center text-center gap-1">
+                  <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black ${step3Done ? 'bg-emerald-400 text-zinc-950' : 'bg-zinc-800 border border-zinc-700 text-zinc-500'}">${step3Done ? '✓' : '3'}</div>
+                  <span class="text-[9.5px] font-extrabold leading-tight ${step3Done ? 'text-emerald-400' : 'text-zinc-500'}">${readyShort}</span>
+                </div>
+              </div>
+              <p class="text-[11px] font-medium ${status === 'ready' ? 'text-emerald-400' : 'text-zinc-400'} leading-snug">${meta.message}</p>
+              ${meta.nextActionLabel ? `
+                <button type="button" onclick="simulateNextStaffUpdate(${idx})" class="w-full py-2 rounded-xl border ${meta.badgeClass} text-[11px] font-black transition active:scale-95 hover:brightness-110">⚡ ${escapeHtml(meta.nextActionLabel)}</button>
+              ` : (status === 'ready' ? `
+                <button type="button" onclick="markHistoryOrderStatus(${idx}, 'completed')" class="w-full py-2 rounded-xl bg-luna-green hover:bg-emerald-600 text-white text-[11px] font-black transition active:scale-95">✓ Mark Order Received</button>
+              ` : '')}
+            </div>`;
+
+          return `
+          <div class="rounded-2xl bg-zinc-900 border ${meta.borderClass} p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono font-black text-xs text-white truncate">${escapeHtml(ord.ref)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${meta.badgeClass} text-[10px] font-black uppercase">
+                  ${isLive ? `<span class="w-1.5 h-1.5 rounded-full ${meta.dotClass} animate-pulse"></span>` : ''}
+                  ${escapeHtml(meta.label)}
+                </span>
+                <button type="button" onclick="confirmDeleteHistoryOrder(${idx})" aria-label="Delete order ${escapeHtml(ord.ref)}" title="Delete order" class="w-8 h-8 rounded-full bg-red-500/10 hover:bg-red-500/20 border border-red-500/35 text-red-400 hover:text-red-300 flex items-center justify-center transition active:scale-90">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            ${trackerHtml}
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-extrabold text-luna-orangeLight">${escapeHtml(ord.mode)} • ₱${ord.total}</span>
+              <span class="text-[11px] font-semibold text-zinc-400">${escapeHtml(ord.date)}</span>
+            </div>
+            <div class="text-xs text-zinc-300 line-clamp-2">${escapeHtml(ord.itemSummary)}</div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" onclick="copyHistoryOrder(${idx})" class="py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-[11px] font-extrabold transition">📋 Copy Slip</button>
+              <button type="button" onclick="reopenHistoryMessenger(${idx})" class="py-2 rounded-lg bg-luna-messenger/20 hover:bg-luna-messenger/30 border border-luna-messenger/40 text-blue-400 text-[11px] font-extrabold transition">💬 Messenger</button>
+            </div>
+            ${isLive ? `
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="markHistoryOrderStatus(${idx}, 'completed')" class="py-1.5 rounded-lg border border-emerald-500/45 text-emerald-400 hover:bg-emerald-500/10 text-[11px] font-extrabold transition">✓ Received</button>
+                <button type="button" onclick="markHistoryOrderStatus(${idx}, 'cancelled')" class="py-1.5 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-[11px] font-extrabold transition">Cancel</button>
+              </div>` : ''}
+          </div>`;
+        }).join('');
+      }
+      container.innerHTML = html;
+    }
+
+    function openHistoryModal() {
+      ensureStaffStatusSimulationLoop();
+      renderHistoryModalBody();
+      openModal('historyModal');
+    }
+
+    let pendingDeleteOrderIdx = null;
+
+    function confirmDeleteHistoryOrder(idx) {
+      const ord = state.orders[idx];
+      if (!ord) return;
+      pendingDeleteOrderIdx = idx;
+      const titleEl = document.getElementById('deleteOrderTitle');
+      const descEl = document.getElementById('deleteOrderDesc');
+      if (titleEl) titleEl.textContent = `Delete Order ${ord.ref}?`;
+      if (descEl) {
+        descEl.textContent = `This will permanently remove ${ord.ref} (₱${ord.total}) from your order history. This action cannot be undone.`;
+      }
+      openModal('deleteOrderModal');
+    }
+
+    function executeDeleteHistoryOrder() {
+      if (pendingDeleteOrderIdx === null) {
+        closeModal('deleteOrderModal');
+        return;
+      }
+      const idx = pendingDeleteOrderIdx;
+      const ord = state.orders[idx];
+      pendingDeleteOrderIdx = null;
+      closeModal('deleteOrderModal');
+      if (!ord) return;
+      state.orders.splice(idx, 1);
+      saveOrderHistoryState();
+      syncProfileUI();
+      renderHistoryModalBody();
+      showToast(`Deleted order ${ord.ref}`);
+    }
+
+    async function copyHistoryOrder(idx) {
+      const ord = state.orders[idx];
+      if (!ord) return;
+      const ok = await copyTextReliable(ord.slip);
+      showToast(ok ? `Copied ${ord.ref}` : `Unable to copy ${ord.ref}`);
+    }
+
+    function reopenHistoryMessenger(idx) {
+      const ord = state.orders[idx];
+      if (!ord) return;
+      const url = `https://m.me/${FB_PAGE_USERNAME}?text=${encodeURIComponent(ord.slip)}`;
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win && typeof navigator.share === 'function') {
+        navigator.share({ title: `LaLuna Order ${ord.ref}`, text: ord.slip }).catch(() => {});
+      } else if (!win) {
+        showToast('Pop-up blocked — please allow pop-ups to open Messenger.');
+      }
+    }
+
+    async function shareOrderToMessenger() {
+      if (!state.lastOrderText) return;
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: 'LaLuna Grill + Cafe Order',
+            text: state.lastOrderText
+          });
+          return;
+        } catch {
+          // User dismissed share sheet
+          return;
+        }
+      }
+      reopenMessenger();
+    }
+
+    async function copyLastOrder() {
+      if (!state.lastOrderText) return;
+      const ok = await copyTextReliable(state.lastOrderText);
+      const btn = document.getElementById('copySlipBtn');
+      if (ok && btn) {
+        btn.textContent = '✓ Copied!';
+        showToast('Order slip copied!');
+        setTimeout(() => { btn.textContent = '📋 Copy Slip'; }, 2000);
+      } else {
+        showToast('Select & copy the order slip preview above.');
+      }
+    }
+
+    function reopenMessenger() {
+      if (!state.lastMessengerUrl) return;
+      const win = window.open(state.lastMessengerUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        if (typeof navigator.share === 'function') {
+          shareOrderToMessenger();
+        } else {
+          window.location.href = state.lastMessengerUrl;
+        }
+      }
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function openCart() { clearCheckoutError(); updateCartUI(); openModal('cartModal'); }
+
+    function updateOpenStatusBadge() {
+      const hour = new Date().getHours();
+      const isOpenNow = hour >= 11 && hour < 21;
+      const badge = document.getElementById('heroOpenStatusBadge');
+      const dot = document.getElementById('heroOpenStatusDot');
+      const text = document.getElementById('heroOpenStatusText');
+      if (!badge || !dot || !text) return;
+      if (isOpenNow) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-luna-green/15 text-emerald-400 border border-luna-green/40';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+        text.textContent = 'OPEN NOW';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-red-500/15 text-red-400 border border-red-500/40';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-400';
+        text.textContent = 'CLOSED • 11AM–9PM';
+      }
+    }
+
+    // INITIALIZE APP
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('dineDate').value = today;
+    document.getElementById('dineDate').min = today;
+    ['custName', 'custPhone', 'dineDate', 'dineTime', 'dinePax', 'pickupTime', 'custAddress'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', clearCheckoutError);
+        el.addEventListener('change', clearCheckoutError);
+      }
+    });
+    updateOpenStatusBadge();
+    setInterval(updateOpenStatusBadge, 30000);
+    syncProfileUI();
+    syncLoyaltyUI();
+    setOrderMode('delivery');
+    renderCategories();
+    renderMenu();
+    ensureStaffStatusSimulationLoop();
+  </script>
+</body>
+</html>

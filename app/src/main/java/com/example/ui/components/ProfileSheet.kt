@@ -228,60 +228,48 @@ fun ProfileSheet(
                     }
                 }
 
-                // Loyalty Points Quick Summary Strip
-                val pts = (profile?.loyaltyPoints ?: 0L).toInt()
-                val redeemed = (profile?.freeDrinksRedeemed ?: 0L).toInt()
-                Row(
+                // Stampee Loyalty Card Status Strip (Progress synced live via stampee.co/issued-cards)
+                val linkedMemberId = profile?.takeIf { it.loyaltyActive && it.loyaltyMemberId.isNotBlank() }?.loyaltyMemberId
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    color = LunaSurfaceDark,
+                    border = BorderStroke(
+                        1.dp,
+                        if (linkedMemberId != null) LunaEmerald.copy(alpha = 0.45f) else LunaGold.copy(alpha = 0.4f)
+                    )
                 ) {
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        color = LunaSurfaceDark,
-                        border = BorderStroke(1.dp, LunaGold.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "LOYALTY POINTS",
+                                text = "STAMPEE LOYALTY CARD",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = LunaTextSecondary
                             )
                             Text(
-                                text = "$pts / ${MenuCatalog.POINTS_FOR_FREE_DRINK} PTS",
-                                style = MaterialTheme.typography.titleMedium,
+                                text = if (linkedMemberId != null) {
+                                    "Linked • $linkedMemberId"
+                                } else {
+                                    "View live card on stampee.co"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (pts >= MenuCatalog.POINTS_FOR_FREE_DRINK) LunaEmerald else LunaGoldLight
+                                color = if (linkedMemberId != null) LunaEmerald else LunaGoldLight
                             )
                         }
-                    }
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        color = LunaSurfaceDark,
-                        border = BorderStroke(1.dp, LunaBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "FREE DRINKS",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = LunaTextSecondary
-                            )
-                            Text(
-                                text = "$redeemed CLAIMED",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = LunaEmerald
-                            )
-                        }
+                        Text(
+                            text = "STAFF-STAMPED",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = LunaOrangeLight
+                        )
                     }
                 }
 

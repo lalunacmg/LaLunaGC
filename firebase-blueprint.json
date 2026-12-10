@@ -137,8 +137,8 @@
         },
         "status": {
           "type": "string",
-          "enum": ["sent", "completed", "cancelled"],
-          "description": "Lifecycle status of the order."
+          "enum": ["pending", "sent", "confirmed", "ready", "completed", "cancelled"],
+          "description": "Real-time lifecycle status of the order (Pending -> Confirmed -> Ready for Pickup/Delivery -> Completed/Cancelled)."
         },
         "createdAt": {
           "type": "string",

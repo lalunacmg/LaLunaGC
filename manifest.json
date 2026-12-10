@@ -1,0 +1,19 @@
+{
+  "name": "LaLuna Grill + Cafe",
+  "short_name": "LaLuna Cafe",
+  "description": "Order flame-grilled favorites & craft coffee from LaLuna Grill + Cafe, track loyalty points, and earn free drinks.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f0f11",
+  "theme_color": "#0f0f11",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./assets/laluna_logo_horizontal.png",
+      "sizes": "772x205",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

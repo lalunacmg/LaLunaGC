@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
@@ -83,13 +84,15 @@ fun ItemCustomizationSheet(
     var selectedFlavor2 by remember(item.id) {
         mutableStateOf(item.flavors.getOrNull(1) ?: item.flavors.firstOrNull().orEmpty())
     }
-    var selectedSugar by remember(item.id) { mutableStateOf("100%") }
+    var selectedAddOns by remember(item.id) { mutableStateOf(emptySet<String>()) }
     var specialNotes by remember(item.id) { mutableStateOf("") }
     var qty by remember(item.id) { mutableIntStateOf(1) }
 
     val selectedVariant = item.variants.getOrNull(selectedVariantIdx)
     val is12PcsWings = selectedVariant?.label?.contains("12") == true
-    val unitPrice = selectedVariant?.price ?: item.price
+    val chosenAddOns = item.addOns.filter { it.label in selectedAddOns }
+    val addOnsTotal = chosenAddOns.sumOf { it.price }
+    val unitPrice = (selectedVariant?.price ?: item.price) + addOnsTotal
     val lineTotal = unitPrice * qty
 
     ModalBottomSheet(
@@ -293,25 +296,28 @@ fun ItemCustomizationSheet(
                     }
                 }
 
-                if (item.hasSugarOptions) {
+                if (item.addOns.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "SUGAR LEVEL",
+                            text = "OPTIONAL ADD-ONS",
                             style = MaterialTheme.typography.labelSmall,
                             color = LunaTextSecondary
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            MenuCatalog.sugarLevels.forEach { lvl ->
-                                val selected = selectedSugar == lvl
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item.addOns.forEach { addOn ->
+                                val selected = addOn.label in selectedAddOns
                                 Surface(
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .clickable { selectedSugar = lvl }
-                                        .testTag("sugar_$lvl"),
+                                        .clickable {
+                                            selectedAddOns = if (selected) {
+                                                selectedAddOns - addOn.label
+                                            } else {
+                                                selectedAddOns + addOn.label
+                                            }
+                                        }
+                                        .testTag("addon_${addOn.label.lowercase().replace(" ", "_")}"),
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (selected) LunaOrange.copy(alpha = 0.16f) else LunaSurfaceDark,
                                     border = BorderStroke(
@@ -319,14 +325,49 @@ fun ItemCustomizationSheet(
                                         color = if (selected) LunaOrange else LunaBorder
                                     )
                                 ) {
-                                    Box(
-                                        modifier = Modifier.padding(vertical = 12.dp),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(if (selected) LunaOrange else LunaCard)
+                                                    .border(
+                                                        1.dp,
+                                                        if (selected) LunaOrange else LunaBorder,
+                                                        RoundedCornerShape(6.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (selected) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Check,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = addOn.label,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = if (selected) Color.White else LunaTextSecondary
+                                            )
+                                        }
                                         Text(
-                                            text = lvl,
+                                            text = "+₱${addOn.price}",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) Color.White else LunaTextSecondary
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = LunaOrangeLight
                                         )
                                     }
                                 }
@@ -435,7 +476,10 @@ fun ItemCustomizationSheet(
                                     add(selectedFlavor1)
                                 }
                             }
-                            if (item.hasSugarOptions) add("Sugar: $selectedSugar")
+                            if (chosenAddOns.isNotEmpty()) {
+                                val labels = chosenAddOns.joinToString(", ") { it.label }
+                                add("Add-ons: $labels (+₱$addOnsTotal)")
+                            }
                             if (specialNotes.trim().isNotEmpty()) add("Note: ${specialNotes.trim()}")
                         }.joinToString(" • ")
                         onConfirmAdd(unitPrice, qty, details)

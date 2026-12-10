@@ -210,78 +210,6 @@ class LaLunaRepository(
         }
     }
 
-    suspend fun addLoyaltyPoints(delta: Int): Result<Long> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
-        return try {
-            val uid = requireUserId()
-            val safeDelta = delta.coerceIn(1, 10)
-            val docRef = db.collection("users").document(uid)
-            docPath = docRef.path
-
-            // Ensure profile exists before running point increment transaction
-            ensureUserProfile(auth.currentUser?.displayName, auth.currentUser?.email)
-
-            val nextPoints = db.runTransaction { transaction ->
-                val snapshot = transaction.get(docRef)
-                val currentPoints = (snapshot.get("loyaltyPoints") as? Number)?.toLong() ?: 0L
-                val currentTotal = (snapshot.get("totalPointsEarned") as? Number)?.toLong() ?: 0L
-                val updatedPoints = (currentPoints + safeDelta).coerceAtMost(10000L)
-                val actualAdded = (updatedPoints - currentPoints).coerceAtLeast(0L)
-                val updatedTotal = (currentTotal + actualAdded).coerceAtMost(100000L)
-                if (actualAdded > 0L) {
-                    transaction.update(
-                        docRef,
-                        mapOf(
-                            "loyaltyPoints" to updatedPoints,
-                            "totalPointsEarned" to updatedTotal,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                }
-                updatedPoints
-            }.await()
-            Result.success(nextPoints)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, docPath)
-            Result.failure(e)
-        }
-    }
-
-    suspend fun redeemFreeDrink(): Result<String> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
-        return try {
-            val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
-            docPath = docRef.path
-
-            db.runTransaction { transaction ->
-                val snapshot = transaction.get(docRef)
-                val currentPoints = (snapshot.get("loyaltyPoints") as? Number)?.toLong() ?: 0L
-                val currentRedeemed = (snapshot.get("freeDrinksRedeemed") as? Number)?.toLong() ?: 0L
-                if (currentPoints < MenuCatalog.POINTS_FOR_FREE_DRINK) {
-                    throw IllegalStateException("Need ${MenuCatalog.POINTS_FOR_FREE_DRINK} points to redeem a free drink.")
-                }
-                transaction.update(
-                    docRef,
-                    mapOf(
-                        "loyaltyPoints" to (currentPoints - MenuCatalog.POINTS_FOR_FREE_DRINK),
-                        "freeDrinksRedeemed" to (currentRedeemed + 1L),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }.await()
-            val voucherCode = "FREE-LL-${Random.nextInt(1000, 10000)}"
-            Result.success(voucherCode)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, docPath)
-            Result.failure(e)
-        }
-    }
-
     fun observeOrders(userId: String): Flow<List<CafeOrder>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch." }
@@ -357,7 +285,7 @@ class LaLunaRepository(
                 "total" to total,
                 "paymentMethod" to cleanPayment,
                 "orderSlip" to cleanSlip,
-                "status" to "sent",
+                "status" to OrderStatus.PENDING.wireValue,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -377,8 +305,14 @@ class LaLunaRepository(
         return try {
             val uid = requireUserId()
             require(orderId.isNotBlank()) { "Order ID must not be blank." }
-            require(newStatus == "completed" || newStatus == "cancelled") {
-                "Order status must be completed or cancelled."
+            val allowedTargets = setOf(
+                OrderStatus.CONFIRMED.wireValue,
+                OrderStatus.READY.wireValue,
+                OrderStatus.COMPLETED.wireValue,
+                OrderStatus.CANCELLED.wireValue
+            )
+            require(newStatus in allowedTargets) {
+                "Order status must be confirmed, ready, completed, or cancelled."
             }
             val docRef = db.collection("users").document(uid).collection("orders").document(orderId)
             docPath = docRef.path
@@ -393,6 +327,23 @@ class LaLunaRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteOrder(orderId: String): Result<Unit> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/orders/$orderId"
+        return try {
+            val uid = requireUserId()
+            require(orderId.isNotBlank()) { "Order ID must not be blank." }
+            val docRef = db.collection("users").document(uid).collection("orders").document(orderId)
+            docPath = docRef.path
+            docRef.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
             Result.failure(e)
         }
     }

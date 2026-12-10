@@ -7,7 +7,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +46,31 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.BakeryDining
+import androidx.compose.material.icons.rounded.Blender
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.Cookie
+import androidx.compose.material.icons.rounded.DinnerDining
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.EmojiFoodBeverage
+import androidx.compose.material.icons.rounded.Fastfood
+import androidx.compose.material.icons.rounded.Icecream
+import androidx.compose.material.icons.rounded.KebabDining
+import androidx.compose.material.icons.rounded.LocalBar
+import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.LocalDrink
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LunchDining
+import androidx.compose.material.icons.rounded.OutdoorGrill
+import androidx.compose.material.icons.rounded.RamenDining
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.RiceBowl
+import androidx.compose.material.icons.rounded.SetMeal
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.TakeoutDining
+import androidx.compose.material.icons.rounded.Tapas
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,7 +93,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -77,9 +109,7 @@ import com.example.R
 import com.example.data.MenuCatalog
 import com.example.data.MenuItem
 import com.example.data.OrderMode
-import com.example.data.UserProfile
 import com.example.ui.LaLunaUiState
-import com.example.ui.components.LaLunaVisualLoyaltyCard
 import com.example.ui.theme.LunaBorder
 import com.example.ui.theme.LunaCard
 import com.example.ui.theme.LunaCardElevated
@@ -92,17 +122,18 @@ import com.example.ui.theme.LunaMessenger
 import com.example.ui.theme.LunaMessengerLight
 import com.example.ui.theme.LunaOrange
 import com.example.ui.theme.LunaOrangeLight
+import com.example.ui.theme.LunaRed
+import com.example.ui.theme.LunaRedSoft
 import com.example.ui.theme.LunaSurfaceDark
 import com.example.ui.theme.LunaTextMuted
 import com.example.ui.theme.LunaTextPrimary
 import com.example.ui.theme.LunaTextSecondary
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 @Composable
 fun MenuScreen(
     uiState: LaLunaUiState,
-    profile: UserProfile?,
-    isCloudSynced: Boolean,
     listState: LazyListState,
     onModeChange: (OrderMode) -> Unit,
     onSearchChange: (String) -> Unit,
@@ -133,22 +164,18 @@ fun MenuScreen(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val columns = when {
-            maxWidth >= 900.dp -> 3
-            maxWidth >= 580.dp -> 2
-            else -> 1
-        }
+        val columns = if (maxWidth >= 900.dp) 3 else 2
 
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
+                start = 14.dp,
+                end = 14.dp,
                 top = 12.dp,
                 bottom = if (hasFloatingCart) 104.dp else 28.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Hero & 3-Way Order Mode Switcher
             item(key = "hero_card") {
@@ -156,16 +183,6 @@ fun MenuScreen(
                     orderMode = uiState.orderMode,
                     onModeChange = onModeChange,
                     onOpenRewards = onOpenRewards
-                )
-            }
-
-            // Live Visual Loyalty Card Progress Widget (Always visible on dashboard)
-            item(key = "loyalty_widget") {
-                LaLunaVisualLoyaltyCard(
-                    profile = profile,
-                    isCloudSynced = isCloudSynced,
-                    compactDashboard = true,
-                    onCardClick = onOpenRewards
                 )
             }
 
@@ -285,7 +302,6 @@ fun MenuScreen(
             } else {
                 groupedItems.forEach { (category, items) ->
                     item(key = "header_$category") {
-                        val isDrinkCategory = category in MenuCatalog.drinkCategories
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -306,26 +322,12 @@ fun MenuScreen(
                             )
                             Text(
                                 text = category.uppercase(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
                                 letterSpacing = 0.8.sp,
                                 color = Color.White
                             )
-                            if (isDrinkCategory) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = LunaGold.copy(alpha = 0.15f),
-                                    border = BorderStroke(1.dp, LunaGold.copy(alpha = 0.4f))
-                                ) {
-                                    Text(
-                                        text = "+1 PT",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = LunaGoldLight,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
                             HorizontalDivider(
                                 modifier = Modifier.weight(1f),
                                 color = LunaBorder
@@ -342,8 +344,10 @@ fun MenuScreen(
                     val rows = items.chunked(columns)
                     items(rows, key = { chunk -> "row_${chunk.first().id}" }) { rowItems ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             rowItems.forEach { menuItem ->
                                 MenuItemCard(
@@ -356,7 +360,9 @@ fun MenuScreen(
                                             onQuickAdd(menuItem)
                                         }
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
                                 )
                             }
                             repeat(columns - rowItems.size) {
@@ -460,12 +466,26 @@ fun MenuScreen(
     }
 }
 
+private fun isStoreOpenNow(): Boolean {
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    return hour in 11 until 21
+}
+
 @Composable
 private fun HeroOrderModeCard(
     orderMode: OrderMode,
     onModeChange: (OrderMode) -> Unit,
     onOpenRewards: () -> Unit
 ) {
+    var isOpenNow by remember { mutableStateOf(isStoreOpenNow()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            isOpenNow = isStoreOpenNow()
+            delay(30_000L)
+        }
+    }
+
     val infiniteTransition = rememberInfiniteTransition(label = "hero_ambient")
     val ambientAlpha by infiniteTransition.animateFloat(
         initialValue = 0.18f,
@@ -529,9 +549,13 @@ private fun HeroOrderModeCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
+                        modifier = Modifier.testTag("hero_open_status_badge"),
                         shape = CircleShape,
-                        color = LunaGreen.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, LunaGreen.copy(alpha = 0.48f))
+                        color = if (isOpenNow) LunaGreen.copy(alpha = 0.18f) else LunaRed.copy(alpha = 0.16f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isOpenNow) LunaGreen.copy(alpha = 0.48f) else LunaRed.copy(alpha = 0.45f)
+                        )
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -542,13 +566,15 @@ private fun HeroOrderModeCard(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(LunaEmerald.copy(alpha = dotAlpha))
+                                    .background(
+                                        if (isOpenNow) LunaEmerald.copy(alpha = dotAlpha) else LunaRedSoft
+                                    )
                             )
                             Text(
-                                text = "OPEN NOW",
+                                text = if (isOpenNow) "OPEN NOW" else "CLOSED • 11AM–9PM",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = LunaEmerald
+                                color = if (isOpenNow) LunaEmerald else LunaRedSoft
                             )
                         }
                     }
@@ -574,7 +600,7 @@ private fun HeroOrderModeCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "10 PTS = FREE DRINK",
+                                text = "STAMPEE LOYALTY",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = LunaGoldLight
@@ -615,11 +641,11 @@ private fun HeroOrderModeCard(
                             withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
                                 append("Delivery")
                             }
-                            append(" — earn ")
+                            append(" — ")
                             withStyle(SpanStyle(color = LunaEmerald, fontWeight = FontWeight.ExtraBold)) {
-                                append("LOYALTY POINTS")
+                                append("CAFE STAFF")
                             }
-                            append(" on every order!")
+                            append(" stamps your Stampee card!")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = LunaTextSecondary
@@ -691,33 +717,33 @@ private fun HeroOrderModeCard(
                     }
                     OrderMode.PICKUP -> buildAnnotatedString {
                         withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
-                            append("Self Pick-up: ")
+                            append("Self Pick-up / Takeout: ")
                         }
-                        append("Order ahead & ")
-                        withStyle(SpanStyle(color = LunaEmerald, fontWeight = FontWeight.Bold)) {
-                            append("skip the line")
+                        append("Order ahead & skip the line. ")
+                        withStyle(SpanStyle(color = LunaGoldLight, fontWeight = FontWeight.Bold)) {
+                            append("+₱5 box/food item")
                         }
-                        append(".")
+                        append(" (Snacks, Pasta, Rice Meals).")
                     }
                     OrderMode.DELIVERY -> buildAnnotatedString {
-                        append("Delivery ")
-                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
-                            append("₱50")
+                        append("Delivery fee ")
+                        withStyle(SpanStyle(color = LunaOrangeLight, fontWeight = FontWeight.ExtraBold)) {
+                            append("confirmed in FB Messenger")
                         }
                         append(" • ")
-                        withStyle(SpanStyle(color = LunaEmerald, fontWeight = FontWeight.ExtraBold)) {
-                            append("FREE")
+                        withStyle(SpanStyle(color = LunaGoldLight, fontWeight = FontWeight.Bold)) {
+                            append("+₱5 box/food item")
                         }
-                        append(" on orders ")
+                        append(" (Snacks, Pasta, Rice Meals).\n")
                         withStyle(SpanStyle(color = LunaGoldLight, fontWeight = FontWeight.ExtraBold)) {
-                            append("₱500+")
+                            append("Note: We only deliver within Catarman, Brgy. Tangaro–Compol.")
                         }
                     }
                 }
                 val highlightInfo = when (orderMode) {
                     OrderMode.DINE_IN -> "NO FEE"
                     OrderMode.PICKUP -> "15–25 MINS"
-                    OrderMode.DELIVERY -> "25–40 MINS"
+                    OrderMode.DELIVERY -> "TANGARO–COMPOL"
                 }
 
                 Row(
@@ -744,6 +770,88 @@ private fun HeroOrderModeCard(
     }
 }
 
+private data class MenuItemVisual(
+    val icon: ImageVector,
+    val accent: Color,
+    @DrawableRes val imageRes: Int? = null
+)
+
+private fun menuItemVisual(item: MenuItem): MenuItemVisual = when (item.id) {
+    // Snacks (high-res studio food photos matched to reference screenshot)
+    "sn1" -> MenuItemVisual(Icons.Rounded.Fastfood, Color(0xFFFBBF24), R.drawable.menu_food_sn1)
+    "sn2" -> MenuItemVisual(Icons.Rounded.TakeoutDining, Color(0xFFFB7185), R.drawable.menu_food_sn2)
+    "sn3" -> MenuItemVisual(Icons.Rounded.Tapas, Color(0xFFF59E0B), R.drawable.menu_food_sn3)
+    "sn4" -> MenuItemVisual(Icons.Rounded.BakeryDining, Color(0xFFFBBF24), R.drawable.menu_food_sn4)
+    "sn5" -> MenuItemVisual(Icons.Rounded.LocalFireDepartment, Color(0xFFEF4444), R.drawable.menu_food_sn5)
+    "sn6" -> MenuItemVisual(Icons.Rounded.LunchDining, Color(0xFFF59E0B), R.drawable.menu_food_sn6)
+    "sn7" -> MenuItemVisual(Icons.Rounded.LunchDining, Color(0xFFF97316), R.drawable.menu_food_sn7)
+
+    // Pasta (high-res studio food photos matched to reference screenshot)
+    "pa1" -> MenuItemVisual(Icons.Rounded.RamenDining, Color(0xFFFDE047), R.drawable.menu_food_pa1)
+    "pa2" -> MenuItemVisual(Icons.Rounded.SetMeal, Color(0xFFF87171), R.drawable.menu_food_pa2)
+    "pa3" -> MenuItemVisual(Icons.Rounded.DinnerDining, Color(0xFF34D399), R.drawable.menu_food_pa3)
+
+    // Mains (high-res studio food photos matched to reference screenshot)
+    "ma1" -> MenuItemVisual(Icons.Rounded.LocalFireDepartment, Color(0xFFF97316), R.drawable.menu_food_ma1)
+    "ma3" -> MenuItemVisual(Icons.Rounded.KebabDining, Color(0xFFEA580C), R.drawable.menu_food_ma3)
+
+    // Rice Meals (high-res studio food photos matched to reference screenshot)
+    "rm1" -> MenuItemVisual(Icons.Rounded.OutdoorGrill, Color(0xFFF97316), R.drawable.menu_food_rm1)
+    "rm2" -> MenuItemVisual(Icons.Rounded.OutdoorGrill, Color(0xFFFB923C), R.drawable.menu_food_rm2)
+    "rm3" -> MenuItemVisual(Icons.Rounded.RiceBowl, Color(0xFFFBBF24), R.drawable.menu_food_rm3)
+    "rm4" -> MenuItemVisual(Icons.Rounded.DinnerDining, Color(0xFFD97706), R.drawable.menu_food_rm4)
+    "rm5" -> MenuItemVisual(Icons.Rounded.TakeoutDining, Color(0xFFFBBF24), R.drawable.menu_food_rm5)
+
+    // Add-Ons
+    "ao1" -> MenuItemVisual(Icons.Rounded.RiceBowl, Color(0xFFFDE68A), R.drawable.menu_food_ao1)
+    "ao2" -> MenuItemVisual(Icons.Rounded.DinnerDining, Color(0xFFFBBF24), R.drawable.menu_food_ao2)
+
+    // Coffee (high-res studio drink photos matched to reference screenshot)
+    "cf1" -> MenuItemVisual(Icons.Rounded.LocalCafe, Color(0xFFD97706), R.drawable.menu_food_cf1)
+    "cf2" -> MenuItemVisual(Icons.Rounded.Coffee, Color(0xFFF59E0B), R.drawable.menu_food_cf2)
+    "cf3" -> MenuItemVisual(Icons.Rounded.LocalCafe, Color(0xFFFBBF24), R.drawable.menu_food_cf3)
+    "cf4" -> MenuItemVisual(Icons.Rounded.Coffee, Color(0xFFFDE047), R.drawable.menu_food_cf4)
+    "cf5" -> MenuItemVisual(Icons.Rounded.LocalCafe, Color(0xFFFB923C), R.drawable.menu_food_cf5)
+    "cf6" -> MenuItemVisual(Icons.Rounded.Coffee, Color(0xFFF59E0B), R.drawable.menu_food_cf6)
+    "cf7" -> MenuItemVisual(Icons.Rounded.LocalCafe, Color(0xFFFBBF24), R.drawable.menu_food_cf7)
+    "cf8" -> MenuItemVisual(Icons.Rounded.Coffee, Color(0xFFFB923C), R.drawable.menu_food_cf8)
+    "cf9" -> MenuItemVisual(Icons.Rounded.Coffee, Color(0xFFEA580C), R.drawable.menu_food_cf9)
+    "cf10" -> MenuItemVisual(Icons.Rounded.LocalCafe, Color(0xFFFDE68A), R.drawable.menu_food_cf10)
+
+    // Ube Series (high-res studio drink photos matched to reference screenshot)
+    "ub1" -> MenuItemVisual(Icons.Rounded.LocalCafe, Color(0xFFA855F7), R.drawable.menu_food_ub1)
+    "ub2" -> MenuItemVisual(Icons.Rounded.Coffee, Color(0xFFC084FC), R.drawable.menu_food_ub2)
+    "ub3" -> MenuItemVisual(Icons.Rounded.Blender, Color(0xFFA855F7), R.drawable.menu_food_ub3)
+    "ub5" -> MenuItemVisual(Icons.Rounded.Blender, Color(0xFF9333EA), R.drawable.menu_food_ub5)
+    "ub4" -> MenuItemVisual(Icons.Rounded.AcUnit, Color(0xFFD8B4FE), R.drawable.menu_food_ub4)
+
+    // Frappe (high-res studio drink photos matched to reference screenshot)
+    "fr1" -> MenuItemVisual(Icons.Rounded.Cookie, Color(0xFFF59E0B), R.drawable.menu_food_fr1)
+    "fr2" -> MenuItemVisual(Icons.Rounded.Blender, Color(0xFFEA580C), R.drawable.menu_food_fr2)
+    "fr3" -> MenuItemVisual(Icons.Rounded.LocalDrink, Color(0xFFFBBF24), R.drawable.menu_food_fr3)
+    "fr4" -> MenuItemVisual(Icons.Rounded.Blender, Color(0xFFD97706), R.drawable.menu_food_fr4)
+    "fr5" -> MenuItemVisual(Icons.Rounded.AcUnit, Color(0xFF93C5FD), R.drawable.menu_food_fr5)
+
+    // Fruit Shakes (high-res studio drink photos matched to reference screenshot)
+    "fs1" -> MenuItemVisual(Icons.Rounded.LocalBar, Color(0xFFFACC15), R.drawable.menu_food_fs1)
+    "fs2" -> MenuItemVisual(Icons.Rounded.Spa, Color(0xFF4ADE80), R.drawable.menu_food_fs2)
+    "fs3" -> MenuItemVisual(Icons.Rounded.Eco, Color(0xFF10B981), R.drawable.menu_food_fs3)
+
+    // Milktea (high-res studio drink photos matched to reference screenshot)
+    "mt1" -> MenuItemVisual(Icons.Rounded.EmojiFoodBeverage, Color(0xFFC084FC), R.drawable.menu_food_mt1)
+    "mt2" -> MenuItemVisual(Icons.Rounded.EmojiFoodBeverage, Color(0xFFF59E0B), R.drawable.menu_food_mt2)
+    "mt3" -> MenuItemVisual(Icons.Rounded.EmojiFoodBeverage, Color(0xFF2DD4BF), R.drawable.menu_food_mt3)
+    "mt4" -> MenuItemVisual(Icons.Rounded.EmojiFoodBeverage, Color(0xFFF97316), R.drawable.menu_food_mt4)
+    "mt5" -> MenuItemVisual(Icons.Rounded.Cookie, Color(0xFFE4E4E7), R.drawable.menu_food_mt5)
+
+    // Dessert (high-res studio food photos matched to reference screenshot)
+    "ds1" -> MenuItemVisual(Icons.Rounded.Icecream, Color(0xFFFDE047), R.drawable.menu_food_ds1)
+    "ds2" -> MenuItemVisual(Icons.Rounded.Icecream, Color(0xFFE879F9), R.drawable.menu_food_ds2)
+    "ds3" -> MenuItemVisual(Icons.Rounded.Cake, Color(0xFFFB923C), R.drawable.menu_food_ds3)
+
+    else -> MenuItemVisual(Icons.Rounded.Restaurant, LunaOrangeLight)
+}
+
 @Composable
 private fun MenuItemCard(
     item: MenuItem,
@@ -752,6 +860,7 @@ private fun MenuItemCard(
     modifier: Modifier = Modifier
 ) {
     var justAdded by remember { mutableStateOf(false) }
+    val visual = remember(item.id) { menuItemVisual(item) }
 
     LaunchedEffect(justAdded) {
         if (justAdded) {
@@ -761,7 +870,7 @@ private fun MenuItemCard(
     }
 
     val buttonColor by animateColorAsState(
-        targetValue = if (justAdded) LunaGreen else LunaCardElevated,
+        targetValue = if (justAdded) LunaGreen else Color(0xD9121217),
         label = "quickAddBg"
     )
 
@@ -774,95 +883,104 @@ private fun MenuItemCard(
         color = LunaCard,
         border = BorderStroke(
             1.dp,
-            if (item.bestseller) LunaGold.copy(alpha = 0.35f) else LunaBorder
+            if (item.bestseller) LunaGold.copy(alpha = 0.45f) else LunaBorder
         )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top Hero Visual Stage: crisp high-resolution 4x larger food/drink photography
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(144.dp)
+                    .background(Color(0xFF17181C)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (visual.imageRes != null) {
+                    Image(
+                        painter = painterResource(id = visual.imageRes),
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    // Subtle bottom gradient so the dark studio photo transitions seamlessly into the card
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, LunaCard)
+                                )
+                            )
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(86.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        visual.accent.copy(alpha = 0.28f),
+                                        visual.accent.copy(alpha = 0.10f)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.2.dp,
+                                visual.accent.copy(alpha = 0.55f),
+                                RoundedCornerShape(24.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = visual.icon,
+                            contentDescription = item.name,
+                            tint = visual.accent,
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
+                }
+
+                // Top-left Bestseller badge overlay
                 if (item.bestseller) {
                     Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(7.dp),
                         shape = CircleShape,
-                        color = LunaGold.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, LunaGold.copy(alpha = 0.45f))
+                        color = Color(0xD9121216),
+                        border = BorderStroke(1.dp, LunaGold.copy(alpha = 0.70f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Star,
                                 contentDescription = "Bestseller",
                                 tint = LunaGoldLight,
-                                modifier = Modifier.size(11.dp)
+                                modifier = Modifier.size(10.dp)
                             )
                             Text(
-                                text = "BESTSELLER",
+                                text = "BEST",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Black,
                                 color = LunaGoldLight
                             )
                         }
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = item.priceRangeLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = LunaOrangeLight
-                    )
-                }
-
-                if (item.desc.isNotBlank()) {
-                    Text(
-                        text = item.desc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LunaTextSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (item.requiresCustomization) "TAP TO CUSTOMIZE" else "QUICK ADD",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (item.requiresCustomization) LunaOrangeLight else LunaTextMuted
-                )
-
+                // Top-right + Quick-Add button overlay
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             if (!item.requiresCustomization) justAdded = true
@@ -873,12 +991,12 @@ private fun MenuItemCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(buttonColor)
                             .border(
-                                1.dp,
-                                if (justAdded) LunaEmerald else LunaOrange.copy(alpha = 0.5f),
+                                1.2.dp,
+                                if (justAdded) LunaEmerald else LunaOrange.copy(alpha = 0.80f),
                                 RoundedCornerShape(10.dp)
                             ),
                         contentAlignment = Alignment.Center
@@ -887,8 +1005,78 @@ private fun MenuItemCard(
                             imageVector = if (justAdded) Icons.Filled.Check else Icons.Filled.Add,
                             contentDescription = stringResource(R.string.cd_quick_add),
                             tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
+                    }
+                }
+            }
+
+            // Bottom Details Section: full-width bold name, fitted description, and price/options footer
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.25).sp,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 18.5.sp
+                    )
+
+                    if (item.desc.isNotBlank()) {
+                        Text(
+                            text = item.desc,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.sp,
+                            lineHeight = 14.5.sp,
+                            color = LunaTextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.priceRangeLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = LunaOrangeLight,
+                        maxLines = 1
+                    )
+                    if (item.requiresCustomization) {
+                        Surface(
+                            shape = CircleShape,
+                            color = LunaCardElevated,
+                            border = BorderStroke(1.dp, LunaBorder)
+                        ) {
+                            Text(
+                                text = "OPTIONS",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = LunaTextSecondary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
             }

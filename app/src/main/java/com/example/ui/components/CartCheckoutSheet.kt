@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,7 +31,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeliveryDining
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -53,14 +61,17 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -95,6 +106,7 @@ import com.example.ui.theme.LunaRedSoft
 import com.example.ui.theme.LunaSurfaceDark
 import com.example.ui.theme.LunaTextPrimary
 import com.example.ui.theme.LunaTextSecondary
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -108,6 +120,7 @@ fun CartCheckoutSheet(
     onDismiss: () -> Unit,
     onModeChange: (OrderMode) -> Unit,
     onUpdateItemQty: (Long, Int) -> Unit,
+    onRemoveItem: (Long) -> Unit,
     onOpenRewards: () -> Unit,
     onNameChange: (String) -> Unit,
     onPhoneChange: (String) -> Unit,
@@ -118,14 +131,61 @@ fun CartCheckoutSheet(
     onPickupTypeChange: (PickupScheduleType) -> Unit,
     onPickupTimeChange: (String) -> Unit,
     onDeliveryAddressChange: (String) -> Unit,
+    onPinDeliveryLocation: (Double, Double, String?) -> Unit,
+    onClearDeliveryPin: () -> Unit,
     onDeliveryNotesChange: (String) -> Unit,
     onPaymentMethodChange: (PaymentMethod) -> Unit,
+    onShowToast: (String) -> Unit,
     onSubmitOrder: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scrollState = rememberScrollState()
     var showDatePicker by remember { mutableStateOf(false) }
     var showDineTimePicker by remember { mutableStateOf(false) }
     var showPickupTimePicker by remember { mutableStateOf(false) }
+    var showMapPicker by remember { mutableStateOf(false) }
+    var isPinningGps by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.checkoutValidationError) {
+        if (!uiState.checkoutValidationError.isNullOrBlank()) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
+    fun pinCurrentGpsLocation() {
+        if (isPinningGps) return
+        scope.launch {
+            isPinningGps = true
+            try {
+                val coords = fetchCurrentDeviceLocation(context)
+                if (coords != null) {
+                    val resolved = reverseGeocodeCoordinates(context, coords.first, coords.second)
+                    onPinDeliveryLocation(coords.first, coords.second, resolved)
+                    onShowToast("Location pinned! You can also adjust on the map.")
+                } else {
+                    onShowToast("GPS unavailable — tap 'Pick on Map' to pin manually.")
+                    showMapPicker = true
+                }
+            } finally {
+                isPinningGps = false
+            }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            pinCurrentGpsLocation()
+        } else {
+            onShowToast("Permission denied — use 'Pick on Map' or enter address.")
+            showMapPicker = true
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -138,6 +198,7 @@ fun CartCheckoutSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.92f)
+                .imePadding()
                 .navigationBarsPadding()
         ) {
             // Top Header + Mode Switcher
@@ -160,7 +221,7 @@ fun CartCheckoutSheet(
                         )
                         val modeSubtitle = when (uiState.orderMode) {
                             OrderMode.DINE_IN -> "Advance Dine-in Reservation"
-                            OrderMode.PICKUP -> "Self Pick-up Mode"
+                            OrderMode.PICKUP -> "Self Pick-up / Takeout Mode"
                             OrderMode.DELIVERY -> "Delivery Mode"
                         }
                         Text(
@@ -249,7 +310,7 @@ fun CartCheckoutSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -308,46 +369,85 @@ fun CartCheckoutSheet(
                                             )
                                         }
                                         Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "₱${item.lineTotal}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = LunaOrangeLight
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "₱${item.lineTotal}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = LunaOrangeLight
+                                            )
+                                            if ((uiState.orderMode == OrderMode.PICKUP || uiState.orderMode == OrderMode.DELIVERY) &&
+                                                MenuCatalog.hasTakeawayBoxFee(item.category)
+                                            ) {
+                                                Text(
+                                                    text = "+₱${item.qty * MenuCatalog.TAKEAWAY_BOX_FEE_PER_ITEM} box",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = LunaGoldLight
+                                                )
+                                            }
+                                        }
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(LunaCard)
-                                            .border(1.dp, LunaBorder, RoundedCornerShape(10.dp)),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        IconButton(
-                                            onClick = { onUpdateItemQty(item.cartId, -1) },
-                                            modifier = Modifier.size(40.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(LunaCard)
+                                                .border(1.dp, LunaBorder, RoundedCornerShape(10.dp)),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Remove,
-                                                contentDescription = stringResource(R.string.cd_decrease_qty),
-                                                tint = LunaTextSecondary,
-                                                modifier = Modifier.size(16.dp)
+                                            IconButton(
+                                                onClick = { onUpdateItemQty(item.cartId, -1) },
+                                                modifier = Modifier.size(38.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Remove,
+                                                    contentDescription = stringResource(R.string.cd_decrease_qty),
+                                                    tint = LunaTextSecondary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = "${item.qty}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = Color.White
                                             )
+                                            IconButton(
+                                                onClick = { onUpdateItemQty(item.cartId, 1) },
+                                                modifier = Modifier.size(38.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Add,
+                                                    contentDescription = stringResource(R.string.cd_increase_qty),
+                                                    tint = LunaTextSecondary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         }
-                                        Text(
-                                            text = "${item.qty}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = Color.White
-                                        )
-                                        IconButton(
-                                            onClick = { onUpdateItemQty(item.cartId, 1) },
-                                            modifier = Modifier.size(40.dp)
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = LunaRed.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, LunaRed.copy(alpha = 0.40f))
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Add,
-                                                contentDescription = stringResource(R.string.cd_increase_qty),
-                                                tint = LunaTextSecondary,
-                                                modifier = Modifier.size(16.dp)
-                                            )
+                                            IconButton(
+                                                onClick = { onRemoveItem(item.cartId) },
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .testTag("cart_delete_${item.cartId}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.DeleteOutline,
+                                                    contentDescription = stringResource(R.string.cd_remove_item),
+                                                    tint = LunaRedSoft,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -355,20 +455,17 @@ fun CartCheckoutSheet(
                         }
                     }
 
-                    // Loyalty Card & Points Preview Banner
-                    val activeMemberId = profile?.takeIf { it.loyaltyActive && it.loyaltyMemberId.isNotBlank() }?.loyaltyMemberId
-                    val currentPts = (profile?.loyaltyPoints ?: 0L).toInt()
-                    val earnPts = uiState.estimatedPointsToEarn
-                    val nextPts = currentPts + earnPts
-                    val goal = MenuCatalog.POINTS_FOR_FREE_DRINK
+                    // Stampee Loyalty Card Banner (Staff-Stamped Only)
+                    val isStampeeSynced = profile?.let {
+                        it.loyaltyActive && MenuCatalog.isValidCustomerCardUrl(it.loyaltyCardUrl)
+                    } == true
+                    val activeMemberId = profile?.takeIf { isStampeeSynced && it.loyaltyMemberId.isNotBlank() }?.loyaltyMemberId
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = LunaSurfaceDark,
                         border = BorderStroke(
                             1.dp,
-                            if (nextPts >= goal) LunaEmerald.copy(alpha = 0.6f)
-                            else if (activeMemberId != null) LunaGreen.copy(alpha = 0.5f)
-                            else LunaGold.copy(alpha = 0.4f)
+                            if (isStampeeSynced) LunaGreen.copy(alpha = 0.5f) else LunaGold.copy(alpha = 0.4f)
                         )
                     ) {
                         Row(
@@ -386,40 +483,22 @@ fun CartCheckoutSheet(
                                 Icon(
                                     imageVector = Icons.Filled.CardGiftcard,
                                     contentDescription = null,
-                                    tint = if (nextPts >= goal || activeMemberId != null) LunaEmerald else LunaGoldLight,
+                                    tint = if (isStampeeSynced) LunaEmerald else LunaGoldLight,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = buildAnnotatedString {
-                                            append("Earn ")
-                                            withStyle(SpanStyle(color = LunaGoldLight, fontWeight = FontWeight.ExtraBold)) {
-                                                append("+$earnPts ${if (earnPts == 1) "POINT" else "POINTS"}")
-                                            }
-                                            append(" on this order")
+                                        text = if (activeMemberId != null) {
+                                            "Stampee Card Synced ($activeMemberId)"
+                                        } else {
+                                            "LaLuna × Stampee (7 Stamps = 8th FREE)"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = Color.White
                                     )
                                     Text(
-                                        text = buildAnnotatedString {
-                                            if (nextPts >= goal) {
-                                                withStyle(SpanStyle(color = LunaEmerald, fontWeight = FontWeight.ExtraBold)) {
-                                                    append("UNLOCKS FREE DRINK!")
-                                                }
-                                            } else {
-                                                append("Progress: ")
-                                                withStyle(SpanStyle(color = LunaOrangeLight, fontWeight = FontWeight.ExtraBold)) {
-                                                    append("$currentPts → $nextPts/$goal PTS")
-                                                }
-                                            }
-                                            if (activeMemberId != null) {
-                                                append(" • ")
-                                                withStyle(SpanStyle(color = LunaEmerald, fontWeight = FontWeight.Bold)) {
-                                                    append(activeMemberId)
-                                                }
-                                            }
-                                        },
+                                        text = "Cafe staff updates your stamps upon order confirmation.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = LunaTextSecondary
                                     )
@@ -433,7 +512,7 @@ fun CartCheckoutSheet(
                                 modifier = Modifier.testTag("cart_loyalty_action_button")
                             ) {
                                 Text(
-                                    text = if (activeMemberId != null) "CARD" else "REWARDS",
+                                    text = if (activeMemberId != null) "MY CARD" else "VIEW CARD",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = LunaOrangeLight
@@ -675,15 +754,186 @@ fun CartCheckoutSheet(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Text(
-                                        text = "Delivery Details",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = LunaOrangeLight
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "DELIVERY LOCATION",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = LunaOrangeLight
+                                        )
+                                        if (uiState.pinnedLatitude != null && uiState.pinnedLongitude != null) {
+                                            Text(
+                                                text = "CLEAR PIN",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = LunaRedSoft,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clickable(onClick = onClearDeliveryPin)
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    .testTag("clear_delivery_pin_button")
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = LunaGold.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, LunaGold.copy(alpha = 0.45f))
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = MenuCatalog.DELIVERY_COVERAGE_NOTE,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = LunaGoldLight
+                                            )
+                                            Text(
+                                                text = MenuCatalog.DELIVERY_FEE_NOTICE,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = LunaTextPrimary
+                                            )
+                                        }
+                                    }
+
+                                    // Pin GPS or Open Interactive Map Picker
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable(enabled = !isPinningGps) {
+                                                    if (hasLocationPermission(context)) {
+                                                        pinCurrentGpsLocation()
+                                                    } else {
+                                                        locationPermissionLauncher.launch(
+                                                            arrayOf(
+                                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                                .testTag("pin_current_location_button"),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = LunaOrange.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, LunaOrange.copy(alpha = 0.65f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                if (isPinningGps) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(15.dp),
+                                                        color = LunaOrangeLight,
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.MyLocation,
+                                                        contentDescription = null,
+                                                        tint = LunaOrangeLight,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = if (isPinningGps) "PINNING…" else "PIN MY GPS",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = LunaOrangeLight,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { showMapPicker = true }
+                                                .testTag("open_map_picker_button"),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = LunaCard,
+                                            border = BorderStroke(1.dp, LunaEmerald.copy(alpha = 0.55f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Map,
+                                                    contentDescription = null,
+                                                    tint = LunaEmerald,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = if (uiState.pinnedLatitude != null) "CHANGE ON MAP" else "PICK ON MAP",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = LunaEmerald,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Pinned Coordinate Badge
+                                    if (uiState.pinnedLatitude != null && uiState.pinnedLongitude != null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = LunaGreen.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, LunaEmerald.copy(alpha = 0.45f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.LocationOn,
+                                                    contentDescription = null,
+                                                    tint = LunaEmerald,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = String.format(
+                                                        Locale.US,
+                                                        "Pinned: %.5f, %.5f (tap Pick/Change to adjust)",
+                                                        uiState.pinnedLatitude,
+                                                        uiState.pinnedLongitude
+                                                    ),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = LunaEmerald,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     LunaOutlinedField(
                                         value = uiState.deliveryAddress,
                                         onValueChange = onDeliveryAddressChange,
-                                        placeholder = "Complete Delivery Address & Nearest Landmark *",
+                                        placeholder = "Manual Address / House No. & Landmark *",
                                         singleLine = false,
                                         minLines = 2,
                                         testTag = "delivery_address_input"
@@ -699,23 +949,24 @@ fun CartCheckoutSheet(
                         }
                     }
 
-                    // Payment Method
+                    // Payment Method (Strictly Cash or GCash/QRPh)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "PAYMENT METHOD",
                             style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
                             color = LunaTextSecondary
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             PaymentMethod.entries.forEach { method ->
                                 val active = uiState.paymentMethod == method
-                                val label = if (method == PaymentMethod.CASH) {
+                                val subLabel = if (method == PaymentMethod.CASH) {
                                     uiState.orderMode.cashPaymentLabel()
                                 } else {
-                                    method.label
+                                    "Instant QR / E-Wallet"
                                 }
                                 Surface(
                                     modifier = Modifier
@@ -730,36 +981,32 @@ fun CartCheckoutSheet(
                                         if (active) LunaOrange else LunaBorder
                                     )
                                 ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (active) LunaOrangeLight else LunaTextSecondary,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp)
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = method.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (active) LunaOrangeLight else Color.White,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = subLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (active) LunaOrangeLight.copy(alpha = 0.9f) else LunaTextSecondary,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Validation Error Banner
-                    if (!uiState.checkoutValidationError.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = LunaRed.copy(alpha = 0.15f),
-                            border = BorderStroke(1.dp, LunaRed.copy(alpha = 0.4f))
-                        ) {
-                            Text(
-                                text = uiState.checkoutValidationError,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LunaRedSoft,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp)
-                            )
-                        }
-                    }
                 }
             }
 
@@ -780,37 +1027,87 @@ fun CartCheckoutSheet(
                         Text("Subtotal", style = MaterialTheme.typography.bodyMedium, color = LunaTextSecondary)
                         Text("₱${uiState.subtotal}", style = MaterialTheme.typography.bodyMedium, color = LunaTextPrimary)
                     }
+                    if (uiState.takeawayBoxFee > 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Takeaway Box (${uiState.takeawayBoxCount} × ₱${MenuCatalog.TAKEAWAY_BOX_FEE_PER_ITEM})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = LunaGoldLight,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "₱${uiState.takeawayBoxFee}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = LunaGoldLight,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
                     if (uiState.orderMode == OrderMode.DELIVERY) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Delivery Fee", style = MaterialTheme.typography.bodyMedium, color = LunaTextSecondary)
                             Text(
-                                text = if (uiState.deliveryFee == 0) "FREE" else "₱${uiState.deliveryFee}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (uiState.deliveryFee == 0) LunaEmerald else LunaTextPrimary,
-                                fontWeight = if (uiState.deliveryFee == 0) FontWeight.Bold else FontWeight.Normal
+                                text = "Confirmed in FB Messenger",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = LunaGoldLight,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
                     HorizontalDivider(color = LunaBorder)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "TOTAL",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
+                        Column {
+                            Text(
+                                text = if (uiState.orderMode == OrderMode.DELIVERY) "ITEMS TOTAL" else "TOTAL",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            if (uiState.orderMode == OrderMode.DELIVERY) {
+                                Text(
+                                    text = "Catarman (Tangaro–Compol only) • Fee TBD in Messenger",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LunaTextSecondary
+                                )
+                            }
+                        }
                         Text(
                             text = "₱${uiState.grandTotal}",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = LunaGoldLight
                         )
+                    }
+                    // Always-visible Validation Error Banner above Messenger CTA
+                    if (!uiState.checkoutValidationError.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = LunaRed.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, LunaRed.copy(alpha = 0.5f)),
+                            modifier = Modifier.testTag("checkout_validation_error_banner")
+                        ) {
+                            Text(
+                                text = uiState.checkoutValidationError,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = LunaRedSoft,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Button(
@@ -899,6 +1196,20 @@ fun CartCheckoutSheet(
             onConfirm = { newTime ->
                 onPickupTimeChange(newTime)
                 showPickupTimePicker = false
+            }
+        )
+    }
+
+    if (showMapPicker) {
+        DeliveryMapPickerDialog(
+            initialLat = uiState.pinnedLatitude,
+            initialLng = uiState.pinnedLongitude,
+            initialAddress = uiState.deliveryAddress,
+            onDismiss = { showMapPicker = false },
+            onConfirmLocation = { lat, lng, addr ->
+                onPinDeliveryLocation(lat, lng, addr)
+                showMapPicker = false
+                onShowToast("Delivery pin updated!")
             }
         )
     }

@@ -105,7 +105,7 @@ service cloud.firestore {
              data.orderSlip is string &&
              data.orderSlip.size() >= 1 &&
              data.orderSlip.size() <= 4000 &&
-             data.status in ['sent', 'completed', 'cancelled'] &&
+             data.status in ['pending', 'sent', 'confirmed', 'ready', 'completed', 'cancelled'] &&
              data.createdAt is timestamp &&
              data.createdAt <= request.time &&
              data.updatedAt is timestamp &&
@@ -161,13 +161,13 @@ service cloud.firestore {
                            incoming().loyaltyPoints <= existingPoints() + 10 &&
                            incoming().totalPointsEarned == existingTotalPoints() + (incoming().loyaltyPoints - existingPoints())
                          ) ||
-                         // Action: Redeem 10 loyalty points for a FREE drink
+                         // Action: Redeem 7 loyalty points for a FREE 8th drink
                          (
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'loyaltyPoints', 'freeDrinksRedeemed', 'updatedAt'
                            ]) &&
-                           existingPoints() >= 10 &&
-                           incoming().loyaltyPoints == existingPoints() - 10 &&
+                           existingPoints() >= 7 &&
+                           incoming().loyaltyPoints == existingPoints() - 7 &&
                            incoming().freeDrinksRedeemed == existingRedeemed() + 1
                          )
                        );
@@ -193,7 +193,7 @@ service cloud.firestore {
                            'deliveryFee', 'total', 'paymentMethod', 'orderSlip', 'status',
                            'createdAt', 'updatedAt'
                          ]) &&
-                         incoming().status == 'sent' &&
+                         incoming().status in ['pending', 'sent'] &&
                          isValidCafeOrder(incoming());
 
         allow update: if isSignedIn() &&
@@ -201,14 +201,17 @@ service cloud.firestore {
                          isValidId(orderId) &&
                          isOwner(userId) &&
                          isValidCafeOrder(incoming()) &&
-                         existing().status == 'sent' &&
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().orderRef == existing().orderRef &&
                          incoming().total == existing().total &&
-                         // Action: Mark sent order as completed or cancelled (terminal lock)
+                         // Action: Forward-only real-time status progression (terminal lock on completed/cancelled)
                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
-                         incoming().status in ['completed', 'cancelled'];
+                         (
+                           (existing().status in ['pending', 'sent'] && incoming().status in ['confirmed', 'ready', 'completed', 'cancelled']) ||
+                           (existing().status == 'confirmed' && incoming().status in ['ready', 'completed', 'cancelled']) ||
+                           (existing().status == 'ready' && incoming().status in ['completed', 'cancelled'])
+                         );
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(orderId) && isOwner(userId);
       }

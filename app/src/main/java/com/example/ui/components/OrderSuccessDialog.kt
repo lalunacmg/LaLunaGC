@@ -20,8 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -30,10 +29,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,11 +56,11 @@ import com.example.ui.theme.LunaTextSecondary
 @Composable
 fun OrderSuccessDialog(
     receipt: SubmittedOrderReceipt,
-    onCopySlip: () -> Unit,
+    onShareToMessengerApp: () -> Unit,
     onOpenMessenger: () -> Unit,
+    onTrackOrder: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var copied by remember(receipt.orderRef) { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -107,13 +102,13 @@ fun OrderSuccessDialog(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Opening Facebook Messenger!",
+                        text = "Order Pre-Filled in Messenger!",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Order ${receipt.orderRef} has been saved & copied to your clipboard. Tap Send in Messenger!",
+                        text = "Order ${receipt.orderRef} is loaded directly into LaLuna Grill + Cafe Messenger (m.me/laluna.cmg) — just tap Send (no copy & paste needed). Once received, delivery prep usually takes 20–30 mins.",
                         style = MaterialTheme.typography.bodySmall,
                         color = LunaTextSecondary,
                         textAlign = TextAlign.Center
@@ -123,7 +118,7 @@ fun OrderSuccessDialog(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 220.dp),
+                        .heightIn(max = 200.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = LunaSurfaceDark,
                     border = BorderStroke(1.dp, LunaBorder)
@@ -140,38 +135,29 @@ fun OrderSuccessDialog(
                     )
                 }
 
+                Button(
+                    onClick = onTrackOrder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("track_live_order_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = com.example.ui.theme.LunaOrange,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_track_live_status),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            onCopySlip()
-                            copied = true
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("copy_order_slip_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = LunaCardElevated,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (copied) stringResource(R.string.action_copied) else stringResource(R.string.action_copy_slip),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
                     Button(
                         onClick = onOpenMessenger,
                         modifier = Modifier
@@ -192,6 +178,31 @@ fun OrderSuccessDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.action_open_messenger),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Button(
+                        onClick = onShareToMessengerApp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("share_messenger_app_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LunaCardElevated,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Share Text",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold
                         )

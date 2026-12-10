@@ -16,9 +16,12 @@
     <string name="action_copied">Copied!</string>
     <string name="action_open_messenger">Open Messenger</string>
     <string name="action_back_to_menu">Back to Menu</string>
+    <string name="action_track_live_status">Track Live Order Status</string>
     <string name="action_add_to_order">Add to Order</string>
     <string name="action_view_my_card">View My Card</string>
     <string name="action_edit_details">Edit Details</string>
+    <string name="action_reenroll_new_card">Re-Enroll &amp; Get New Loyalty Card</string>
+    <string name="action_confirm_reenroll">Re-Enroll &amp; Issue New Card</string>
     <string name="action_facebook_page">Facebook Page</string>
     <string name="action_message_laluna">Message LaLuna</string>
     <string name="search_placeholder">Search Sisig, Spanish Latte, Wings, Halo-Halo…</string>
@@ -33,6 +36,8 @@
     <string name="cd_quick_add">Quick add item</string>
     <string name="cd_increase_qty">Increase quantity</string>
     <string name="cd_decrease_qty">Decrease quantity</string>
+    <string name="cd_remove_item">Remove item from cart</string>
+    <string name="cd_delete_order">Delete order from history</string>
     <string name="cd_search">Search menu</string>
     <string name="cd_clear_search">Clear search</string>
 </resources>

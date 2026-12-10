@@ -67,7 +67,7 @@ function buildValidOrder(uid, ts = new Date(Date.now() - 5000)) {
     total: 445,
     paymentMethod: "GCash",
     orderSlip: "🔥 LALUNA GRILL + CAFE — NEW ORDER 🔥\nRef: #LL-4821\nTOTAL: ₱445",
-    status: "sent",
+    status: "pending",
     createdAt: ts,
     updatedAt: ts,
   };
@@ -221,10 +221,10 @@ test("Loyalty points: bounded earn & 10-point free drink redeem succeed; forging
     })
   );
 
-  // Redeem 10 points for a FREE drink (11 -> 1, redeemed 0 -> 1) succeeds
+  // Redeem 7 points for a FREE 8th drink (11 -> 4, redeemed 0 -> 1) succeeds
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
-      loyaltyPoints: 1,
+      loyaltyPoints: 4,
       freeDrinksRedeemed: 1,
       updatedAt: new Date(Date.now() - 1000),
     })
@@ -292,14 +292,14 @@ test("Orders subcollection: owner create, list, status transition succeed; termi
       .set({ ...buildValidOrder(ALICE_UID, created), total: 1 })
   );
 
-  // Reject initial status != 'sent'
+  // Reject initial status != 'pending' / 'sent'
   await assertFails(
     aliceDb
       .collection("users")
       .doc(ALICE_UID)
       .collection("orders")
       .doc("order_bad_status")
-      .set({ ...buildValidOrder(ALICE_UID, created), status: "completed" })
+      .set({ ...buildValidOrder(ALICE_UID, created), status: "confirmed" })
   );
 
   // Cross-user isolation: Bob cannot list, get, or update Alice's orders
@@ -309,8 +309,66 @@ test("Orders subcollection: owner create, list, status transition succeed; termi
   await assertFails(
     bobDb.collection("users").doc(ALICE_UID).collection("orders").doc("order_1").get()
   );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("orders").doc("order_1").update({
+      status: "confirmed",
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
 
-  // Owner updates order from 'sent' -> 'completed'
+  // Real-time staff status progression: 'pending' -> 'confirmed' -> 'ready' -> 'completed'
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("orders")
+      .doc("order_1")
+      .update({
+        status: "confirmed",
+        updatedAt: new Date(Date.now() - 3000),
+      })
+  );
+
+  // Reject backward regression: 'confirmed' -> 'pending'
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("orders")
+      .doc("order_1")
+      .update({
+        status: "pending",
+        updatedAt: new Date(Date.now() - 2500),
+      })
+  );
+
+  // Advance 'confirmed' -> 'ready'
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("orders")
+      .doc("order_1")
+      .update({
+        status: "ready",
+        updatedAt: new Date(Date.now() - 2000),
+      })
+  );
+
+  // Reject backward regression: 'ready' -> 'confirmed'
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("orders")
+      .doc("order_1")
+      .update({
+        status: "confirmed",
+        updatedAt: new Date(Date.now() - 1500),
+      })
+  );
+
+  // Owner marks 'ready' -> 'completed'
   await assertSucceeds(
     aliceDb
       .collection("users")

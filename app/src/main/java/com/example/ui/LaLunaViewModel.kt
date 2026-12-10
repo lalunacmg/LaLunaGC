@@ -6,17 +6,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.CafeOrder
 import com.example.data.CartItem
+import com.example.data.CompletedLoyaltyCard
 import com.example.data.LaLunaRepository
 import com.example.data.LocalGuestStore
 import com.example.data.MenuCatalog
 import com.example.data.MenuItem
 import com.example.data.OrderMode
+import com.example.data.OrderStatus
 import com.example.data.PaymentMethod
 import com.example.data.PickupScheduleType
 import com.example.data.SeatingArea
+import com.example.data.StampeeLiveCard
+import com.example.data.StampeeService
 import com.example.data.UserProfile
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -50,7 +57,7 @@ data class LaLunaUiState(
     val searchQuery: String = "",
     val selectedCategory: String = "All",
     val cart: List<CartItem> = emptyList(),
-    val paymentMethod: PaymentMethod = PaymentMethod.GCASH,
+    val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val customerName: String = "",
     val customerPhone: String = "",
     val dineDate: String = defaultTodayDate(),
@@ -59,26 +66,33 @@ data class LaLunaUiState(
     val dineSeating: SeatingArea = SeatingArea.ANY,
     val pickupTime: String = defaultPickupTime(),
     val deliveryAddress: String = "",
+    val pinnedLatitude: Double? = null,
+    val pinnedLongitude: Double? = null,
     val deliveryNotes: String = "",
     val isSubmittingOrder: Boolean = false,
     val isSavingLoyalty: Boolean = false,
+    val isLoadingStampeeCard: Boolean = false,
+    val stampeeLiveCard: StampeeLiveCard? = null,
+    val stampeeSyncError: String? = null,
+    val reEnrollNotice: String? = null,
+    val lastCompletedCardUrl: String? = null,
+    val lastCompletedCardId: String? = null,
     val isSavingProfile: Boolean = false,
-    val isUpdatingPoints: Boolean = false,
     val toastMessage: String? = null,
     val checkoutValidationError: String? = null,
     val lastReceipt: SubmittedOrderReceipt? = null,
-    val redeemedDrinkVoucher: String? = null
+    val staffUpdateCountdowns: Map<String, Int> = emptyMap()
 ) {
     val totalItemCount: Int get() = cart.sumOf { it.qty }
     val subtotal: Int get() = cart.sumOf { it.lineTotal }
-    val deliveryFee: Int
-        get() = if (orderMode == OrderMode.DELIVERY && subtotal > 0) {
-            if (subtotal >= MenuCatalog.FREE_DELIVERY_THRESHOLD) 0 else MenuCatalog.DELIVERY_FEE
+    val takeawayBoxCount: Int
+        get() = if (orderMode == OrderMode.PICKUP || orderMode == OrderMode.DELIVERY) {
+            cart.filter { MenuCatalog.hasTakeawayBoxFee(it.category) }.sumOf { it.qty }
         } else {
             0
         }
-    val grandTotal: Int get() = subtotal + deliveryFee
-    val estimatedPointsToEarn: Int get() = MenuCatalog.calculateCartLoyaltyPoints(cart)
+    val takeawayBoxFee: Int get() = takeawayBoxCount * MenuCatalog.TAKEAWAY_BOX_FEE_PER_ITEM
+    val grandTotal: Int get() = subtotal + takeawayBoxFee
 }
 
 private fun defaultTodayDate(): String {
@@ -116,10 +130,15 @@ class LaLunaViewModel(
     initialEmail: String?
 ) : ViewModel() {
 
+    private var lastFetchedCardId: String? = null
+    private val staffSimulationJobs = mutableMapOf<String, Pair<OrderStatus, Job>>()
+
     private val _uiState = MutableStateFlow(
         LaLunaUiState(customerName = initialDisplayName?.trim().orEmpty())
     )
     val uiState: StateFlow<LaLunaUiState> = _uiState.asStateFlow()
+
+    val completedLoyaltyCards: StateFlow<List<CompletedLoyaltyCard>> = guestStore.completedCardsFlow
 
     val profileState: StateFlow<UiState<UserProfile?>> = if (currentUserId != null) {
         repository.observeProfile(currentUserId)
@@ -193,6 +212,123 @@ class LaLunaViewModel(
         } else {
             guestStore.profileFlow.value?.let { prefillContactFromProfile(it) }
         }
+        viewModelScope.launch {
+            ordersState.collect { state ->
+                if (state is UiState.Success) {
+                    syncStaffSimulations(state.data)
+                }
+            }
+        }
+    }
+
+    private fun syncStaffSimulations(orders: List<CafeOrder>) {
+        val activeIds = mutableSetOf<String>()
+        orders.forEach { order ->
+            val id = order.id
+            if (id.isBlank()) return@forEach
+            val currentStatus = order.resolvedStatus()
+            val nextStatus = currentStatus.nextSimulatedStaffStatus()
+            if (nextStatus != null) {
+                activeIds += id
+                val running = staffSimulationJobs[id]
+                if (running == null || running.first != currentStatus || !running.second.isActive) {
+                    running?.second?.cancel()
+                    val orderMode = order.resolvedOrderMode()
+                    val totalDelaySeconds = when {
+                        currentStatus == OrderStatus.PENDING -> SIMULATED_CONFIRM_DELAY_SECONDS
+                        currentStatus == OrderStatus.CONFIRMED && orderMode == OrderMode.DELIVERY -> SIMULATED_DELIVERY_PREP_DELAY_SECONDS
+                        currentStatus == OrderStatus.CONFIRMED -> SIMULATED_READY_DELAY_SECONDS
+                        else -> SIMULATED_CONFIRM_DELAY_SECONDS
+                    }
+                    val anchorMillis = (order.updatedAt ?: order.createdAt)?.toDate()?.time
+                    val elapsedSeconds = if (anchorMillis != null) {
+                        ((System.currentTimeMillis() - anchorMillis) / 1000L).coerceAtLeast(0L).toInt()
+                    } else {
+                        0
+                    }
+                    val remainingSeconds = (totalDelaySeconds - elapsedSeconds).coerceAtLeast(0)
+                    val job = viewModelScope.launch {
+                        runStaffStatusSimulation(
+                            orderId = id,
+                            orderRef = order.orderRef,
+                            orderMode = orderMode,
+                            targetStatus = nextStatus,
+                            delaySeconds = remainingSeconds
+                        )
+                    }
+                    staffSimulationJobs[id] = currentStatus to job
+                }
+            } else {
+                cancelStaffSimulation(id)
+            }
+        }
+        val staleIds = staffSimulationJobs.keys.filter { it !in activeIds }
+        staleIds.forEach { cancelStaffSimulation(it) }
+    }
+
+    private suspend fun runStaffStatusSimulation(
+        orderId: String,
+        orderRef: String,
+        orderMode: OrderMode,
+        targetStatus: OrderStatus,
+        delaySeconds: Int
+    ) {
+        try {
+            for (remaining in delaySeconds downTo 1) {
+                _uiState.update { state ->
+                    state.copy(staffUpdateCountdowns = state.staffUpdateCountdowns + (orderId to remaining))
+                }
+                delay(1000L)
+            }
+            _uiState.update { state ->
+                state.copy(staffUpdateCountdowns = state.staffUpdateCountdowns - orderId)
+            }
+            val result = persistOrderStatus(orderId, targetStatus.wireValue)
+            if (result.isSuccess) {
+                val toast = when (targetStatus) {
+                    OrderStatus.CONFIRMED -> if (orderMode == OrderMode.DELIVERY) {
+                        "$orderRef received in Messenger! Prep takes 20–30 mins before Out for Delivery."
+                    } else {
+                        "Cafe staff confirmed $orderRef — now preparing!"
+                    }
+                    OrderStatus.READY -> "$orderRef is now ${targetStatus.displayLabel(orderMode)}!"
+                    else -> "$orderRef status updated"
+                }
+                showToast(toast)
+            }
+        } catch (e: CancellationException) {
+            _uiState.update { state ->
+                state.copy(staffUpdateCountdowns = state.staffUpdateCountdowns - orderId)
+            }
+            throw e
+        }
+    }
+
+    private fun cancelStaffSimulation(orderId: String) {
+        staffSimulationJobs.remove(orderId)?.second?.cancel()
+        _uiState.update { state ->
+            if (orderId in state.staffUpdateCountdowns) {
+                state.copy(staffUpdateCountdowns = state.staffUpdateCountdowns - orderId)
+            } else {
+                state
+            }
+        }
+    }
+
+    private suspend fun persistOrderStatus(orderId: String, newStatus: String): Result<Unit> {
+        return if (currentUserId != null) {
+            withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                repository.updateOrderStatus(orderId, newStatus)
+            } ?: Result.success(Unit)
+        } else {
+            guestStore.updateOrderStatus(orderId, newStatus)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        staffSimulationJobs.values.forEach { it.second.cancel() }
+        staffSimulationJobs.clear()
     }
 
     private fun prefillContactFromProfile(profile: UserProfile) {
@@ -203,11 +339,15 @@ class LaLunaViewModel(
                 state.customerName
             }
             val updatedPhone = if (state.customerPhone.isBlank()) {
-                profile.loyaltyPhone.ifBlank { profile.phone }
+                profile.loyaltyPhone.ifBlank { profile.phone }.takeUnless { it == "Pending" }.orEmpty()
             } else {
                 state.customerPhone
             }
             state.copy(customerName = updatedName, customerPhone = updatedPhone)
+        }
+        val uniqueId = MenuCatalog.extractStampeeCardUniqueId(profile.loyaltyCardUrl)
+        if (uniqueId != null && uniqueId != lastFetchedCardId) {
+            refreshLiveStampeeCard(uniqueId)
         }
     }
 
@@ -263,6 +403,23 @@ class LaLunaViewModel(
         _uiState.update { it.copy(deliveryAddress = value, checkoutValidationError = null) }
     }
 
+    fun setPinnedDeliveryLocation(lat: Double, lng: Double, resolvedAddress: String?) {
+        val coordLabel = String.format(Locale.US, "%.5f, %.5f", lat, lng)
+        val cleanAddress = resolvedAddress?.trim().orEmpty()
+        _uiState.update { state ->
+            state.copy(
+                pinnedLatitude = lat,
+                pinnedLongitude = lng,
+                deliveryAddress = cleanAddress.ifBlank { state.deliveryAddress.ifBlank { "Pinned Location ($coordLabel)" } },
+                checkoutValidationError = null
+            )
+        }
+    }
+
+    fun clearPinnedDeliveryLocation() {
+        _uiState.update { it.copy(pinnedLatitude = null, pinnedLongitude = null) }
+    }
+
     fun updateDeliveryNotes(value: String) {
         _uiState.update { it.copy(deliveryNotes = value) }
     }
@@ -279,57 +436,331 @@ class LaLunaViewModel(
         _uiState.update { it.copy(lastReceipt = null) }
     }
 
-    fun clearRedeemedVoucher() {
-        _uiState.update { it.copy(redeemedDrinkVoucher = null) }
+    fun clearCheckoutValidationError() {
+        _uiState.update { it.copy(checkoutValidationError = null) }
     }
 
-    fun collectCounterStamp() {
-        if (_uiState.value.isUpdatingPoints) return
+    fun clearReEnrollNotice() {
+        _uiState.update { it.copy(reEnrollNotice = null) }
+    }
+
+    fun refreshLiveStampeeCard(
+        uniqueId: String,
+        showFeedback: Boolean = false,
+        silent: Boolean = false
+    ) {
+        val cleanId = uniqueId.trim()
+        if (cleanId.isEmpty()) return
+        lastFetchedCardId = cleanId
         viewModelScope.launch {
-            _uiState.update { it.copy(isUpdatingPoints = true) }
-            val result = if (currentUserId != null) {
-                repository.addLoyaltyPoints(1)
-            } else {
-                guestStore.addLoyaltyPoints(1)
+            val previousCard = _uiState.value.stampeeLiveCard
+            if (!silent || previousCard == null) {
+                _uiState.update { it.copy(isLoadingStampeeCard = true, stampeeSyncError = null) }
             }
+            val result = StampeeService.fetchLiveCard(cleanId)
             _uiState.update { state ->
-                val newTotal = result.getOrNull()
-                val msg = when {
-                    result.isFailure -> "Could not add stamp right now. Please try again."
-                    newTotal != null && newTotal >= MenuCatalog.POINTS_FOR_FREE_DRINK ->
-                        "FREE DRINK UNLOCKED! ($newTotal/${MenuCatalog.POINTS_FOR_FREE_DRINK} pts)"
-                    newTotal != null ->
-                        "+1 Stamp added! ($newTotal/${MenuCatalog.POINTS_FOR_FREE_DRINK} pts)"
-                    else -> "+1 Stamp added!"
-                }
-                state.copy(isUpdatingPoints = false, toastMessage = msg)
+                result.fold(
+                    onSuccess = { live ->
+                        val prevStamps = previousCard?.takeIf { it.uniqueId == live.uniqueId }?.stamps
+                        val stampsChanged = prevStamps != null && live.stamps != prevStamps
+                        val updatedToast = when {
+                            showFeedback -> "Stampee card synced (${live.stamps}/${live.totalStamps} stamps)"
+                            stampsChanged && live.stamps >= live.totalStamps -> "🎉 8th Drink FREE unlocked on your Stampee card!"
+                            stampsChanged -> "Stampee card updated: ${live.stamps}/${live.totalStamps} stamps!"
+                            else -> state.toastMessage
+                        }
+                        state.copy(
+                            isLoadingStampeeCard = false,
+                            stampeeLiveCard = live,
+                            stampeeSyncError = null,
+                            toastMessage = updatedToast
+                        )
+                    },
+                    onFailure = { err ->
+                        state.copy(
+                            isLoadingStampeeCard = false,
+                            stampeeSyncError = if (silent && state.stampeeLiveCard != null) state.stampeeSyncError else err.message,
+                            toastMessage = if (showFeedback) (err.message ?: "Unable to refresh Stampee card") else state.toastMessage
+                        )
+                    }
+                )
             }
         }
     }
 
-    fun redeemFreeDrink() {
-        if (_uiState.value.isUpdatingPoints) return
+    fun pinObservedStampeeCardUrl(
+        cardUrl: String,
+        profile: UserProfile?,
+        observedPhone: String = "",
+        observedName: String = ""
+    ) {
+        val cleanUrl = cardUrl.trim()
+        val uniqueId = MenuCatalog.extractStampeeCardUniqueId(cleanUrl) ?: return
+        val existingUrl = profile?.loyaltyCardUrl?.trim().orEmpty()
+        val cleanObservedPhone = MenuCatalog.normalizePhoneInput(observedPhone)
+        val currentSavedPhone = (profile?.loyaltyPhone?.ifBlank { profile.phone } ?: _uiState.value.customerPhone).trim()
+        val resolvedPhone = cleanObservedPhone
+            .ifBlank { MenuCatalog.normalizePhoneInput(currentSavedPhone) }
+            .takeUnless { it.isBlank() || it == "Pending" }
+            ?: "Pending"
+
+        val resolvedName = observedName.trim()
+            .ifBlank { profile?.loyaltyName?.ifBlank { profile.name } ?: _uiState.value.customerName }
+            .trim()
+            .ifBlank { "LaLuna Member" }
+
+        if (existingUrl == cleanUrl && (!StampeeService.isValidPhoneNumber(cleanObservedPhone) || currentSavedPhone == cleanObservedPhone)) {
+            refreshLiveStampeeCard(uniqueId)
+            return
+        }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isUpdatingPoints = true) }
-            val result = if (currentUserId != null) {
-                repository.redeemFreeDrink()
-            } else {
-                guestStore.redeemFreeDrink()
-            }
-            _uiState.update { state ->
-                val voucher = result.getOrNull()
-                if (voucher != null) {
-                    state.copy(
-                        isUpdatingPoints = false,
-                        redeemedDrinkVoucher = voucher,
-                        toastMessage = "FREE DRINK Voucher Ready!"
-                    )
+            _uiState.update { it.copy(isSavingLoyalty = true, stampeeSyncError = null) }
+            try {
+                val result = if (currentUserId != null) {
+                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                        repository.saveLoyaltyCard(resolvedName, resolvedPhone, cleanUrl)
+                    } ?: Result.success("SYNCED")
                 } else {
+                    guestStore.saveLoyaltyCard(resolvedName, resolvedPhone, cleanUrl)
+                }
+                _uiState.update { state ->
                     state.copy(
-                        isUpdatingPoints = false,
-                        toastMessage = "Collect ${MenuCatalog.POINTS_FOR_FREE_DRINK} points to unlock a free drink."
+                        isSavingLoyalty = false,
+                        customerName = state.customerName.ifBlank { resolvedName },
+                        customerPhone = if (resolvedPhone != "Pending" && state.customerPhone.isBlank()) resolvedPhone else state.customerPhone,
+                        stampeeSyncError = result.exceptionOrNull()?.message,
+                        toastMessage = if (result.isSuccess) "Synced with Stampee! Your card is live." else "Could not save card link."
                     )
                 }
+                if (result.isSuccess) {
+                    lastFetchedCardId = null
+                    refreshLiveStampeeCard(uniqueId)
+                }
+            } finally {
+                _uiState.update { it.copy(isSavingLoyalty = false) }
+            }
+        }
+    }
+
+    fun resetToStampeeSignup(profile: UserProfile?) {
+        val name = (profile?.loyaltyName?.ifBlank { profile.name } ?: _uiState.value.customerName)
+            .trim()
+            .ifBlank { "LaLuna Member" }
+        val phone = (profile?.loyaltyPhone?.ifBlank { profile.phone } ?: _uiState.value.customerPhone)
+            .trim()
+            .ifBlank { "Pending" }
+        lastFetchedCardId = null
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSavingLoyalty = true,
+                    stampeeLiveCard = null,
+                    stampeeSyncError = null
+                )
+            }
+            try {
+                val result = if (currentUserId != null) {
+                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                        repository.saveLoyaltyCard(name, phone, "")
+                    } ?: Result.success("")
+                } else {
+                    guestStore.saveLoyaltyCard(name, phone, "")
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        isSavingLoyalty = false,
+                        toastMessage = if (result.isSuccess) "Ready for new Stampee signup!" else "Could not reset card link."
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isSavingLoyalty = false) }
+            }
+        }
+    }
+
+    fun reEnrollLoyaltyCard(
+        name: String,
+        phone: String,
+        email: String = "",
+        previousCardUrl: String = "",
+        previousCard: StampeeLiveCard? = null,
+        onFinished: () -> Unit = {}
+    ) {
+        if (_uiState.value.isSavingLoyalty) return
+        val cleanName = name.trim()
+        val cleanPhone = MenuCatalog.normalizePhoneInput(phone)
+        val cleanEmail = email.trim()
+
+        if (cleanName.isEmpty()) {
+            val msg = "Please enter your Full Name."
+            _uiState.update { it.copy(stampeeSyncError = msg, toastMessage = msg) }
+            return
+        }
+        if (!StampeeService.isValidPhoneNumber(cleanPhone)) {
+            val msg = "Mobile Number is required (at least 7 digits)."
+            _uiState.update { it.copy(stampeeSyncError = msg, toastMessage = msg) }
+            return
+        }
+
+        val previousUniqueId = previousCard?.uniqueId?.takeIf { it.isNotBlank() }
+            ?: MenuCatalog.extractStampeeCardUniqueId(previousCardUrl).orEmpty()
+        val archivedUrl = previousCardUrl.trim().ifBlank {
+            if (previousUniqueId.isNotBlank()) "${StampeeService.PUBLIC_CARD_BASE_URL}$previousUniqueId" else ""
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingLoyalty = true, stampeeSyncError = null) }
+            try {
+                val signupResult = StampeeService.registerCustomer(cleanName, cleanPhone, cleanEmail)
+                signupResult.fold(
+                    onSuccess = { issued ->
+                        val issuedDifferentCard = previousUniqueId.isBlank() || issued.uniqueId != previousUniqueId
+                        if (issuedDifferentCard) {
+                            if (previousUniqueId.isNotBlank()) {
+                                guestStore.recordCompletedLoyaltyCard(
+                                    uniqueId = previousUniqueId,
+                                    cardUrl = archivedUrl,
+                                    stamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
+                                )
+                            }
+                            val saveResult = if (currentUserId != null) {
+                                withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                                    repository.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                                } ?: Result.success("SYNCED")
+                            } else {
+                                guestStore.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                            }
+                            _uiState.update { state ->
+                                if (saveResult.isSuccess) {
+                                    state.copy(
+                                        isSavingLoyalty = false,
+                                        stampeeSyncError = null,
+                                        reEnrollNotice = null,
+                                        lastCompletedCardUrl = archivedUrl.takeIf { it.isNotBlank() },
+                                        lastCompletedCardId = previousUniqueId.takeIf { it.isNotBlank() },
+                                        customerName = cleanName,
+                                        customerPhone = cleanPhone,
+                                        toastMessage = "🎉 Re-enrolled! Your new Loyalty Card is ready."
+                                    )
+                                } else {
+                                    state.copy(
+                                        isSavingLoyalty = false,
+                                        stampeeSyncError = saveResult.exceptionOrNull()?.message
+                                            ?: "Issued on Stampee, but failed to save locally.",
+                                        toastMessage = "Could not save new loyalty card."
+                                    )
+                                }
+                            }
+                            if (saveResult.isSuccess) {
+                                lastFetchedCardId = null
+                                refreshLiveStampeeCard(issued.uniqueId)
+                                onFinished()
+                            }
+                        } else {
+                            // Stampee returned the same uniqueId — check if Stampee already reset stamps to 0
+                            val freshCheck = StampeeService.fetchLiveCard(issued.uniqueId).getOrNull()
+                            if (freshCheck != null && !freshCheck.isCompleted) {
+                                guestStore.recordCompletedLoyaltyCard(
+                                    uniqueId = "$previousUniqueId-cycle-${System.currentTimeMillis() / 1000L}",
+                                    cardUrl = archivedUrl,
+                                    stamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
+                                )
+                                _uiState.update { state ->
+                                    state.copy(
+                                        isSavingLoyalty = false,
+                                        stampeeLiveCard = freshCheck,
+                                        stampeeSyncError = null,
+                                        reEnrollNotice = null,
+                                        customerName = cleanName,
+                                        customerPhone = cleanPhone,
+                                        toastMessage = "🎉 Loyalty Card renewed! Ready for your next 8 stamps."
+                                    )
+                                }
+                                onFinished()
+                            } else {
+                                // Stampee still links this mobile number to the completed card:
+                                // archive completed card & switch cleanly into Re-Enrollment Signup mode
+                                if (previousUniqueId.isNotBlank()) {
+                                    guestStore.recordCompletedLoyaltyCard(
+                                        uniqueId = previousUniqueId,
+                                        cardUrl = archivedUrl,
+                                        stamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
+                                    )
+                                }
+                                lastFetchedCardId = null
+                                if (currentUserId != null) {
+                                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                                        repository.saveLoyaltyCard(cleanName, cleanPhone, "")
+                                    }
+                                } else {
+                                    guestStore.saveLoyaltyCard(cleanName, cleanPhone, "")
+                                }
+                                _uiState.update { state ->
+                                    state.copy(
+                                        isSavingLoyalty = false,
+                                        stampeeLiveCard = null,
+                                        stampeeSyncError = null,
+                                        customerName = cleanName,
+                                        customerPhone = cleanPhone,
+                                        lastCompletedCardUrl = archivedUrl.takeIf { it.isNotBlank() },
+                                        lastCompletedCardId = previousUniqueId.takeIf { it.isNotBlank() },
+                                        reEnrollNotice = "Your completed 8-stamp card ($previousUniqueId) is still marked active on Stampee for this mobile number. Once Cafe staff redeems it, tap Create & Sync again — or re-enroll with another mobile/email, use the Stampee Web Form, or message staff to issue a new card.",
+                                        toastMessage = "Completed card archived — ready to enroll your new card!"
+                                    )
+                                }
+                                onFinished()
+                            }
+                        }
+                    },
+                    onFailure = { err ->
+                        val msg = err.message ?: "Unable to re-enroll with Stampee right now."
+                        _uiState.update {
+                            it.copy(
+                                isSavingLoyalty = false,
+                                stampeeSyncError = msg,
+                                toastMessage = msg
+                            )
+                        }
+                    }
+                )
+            } finally {
+                _uiState.update { it.copy(isSavingLoyalty = false) }
+            }
+        }
+    }
+
+    fun restorePreviousLoyaltyCard(cardUrl: String, profile: UserProfile?) {
+        val cleanUrl = cardUrl.trim()
+        val uniqueId = MenuCatalog.extractStampeeCardUniqueId(cleanUrl) ?: return
+        val name = (profile?.loyaltyName?.ifBlank { profile.name } ?: _uiState.value.customerName)
+            .trim()
+            .ifBlank { "LaLuna Member" }
+        val phone = (profile?.loyaltyPhone?.ifBlank { profile.phone } ?: _uiState.value.customerPhone)
+            .trim()
+            .takeUnless { it.isBlank() || it == "Pending" }
+            ?: "Pending"
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingLoyalty = true, stampeeSyncError = null) }
+            try {
+                if (currentUserId != null) {
+                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                        repository.saveLoyaltyCard(name, phone, cleanUrl)
+                    }
+                } else {
+                    guestStore.saveLoyaltyCard(name, phone, cleanUrl)
+                }
+                _uiState.update {
+                    it.copy(
+                        isSavingLoyalty = false,
+                        reEnrollNotice = null,
+                        toastMessage = "Restored completed card ($uniqueId)."
+                    )
+                }
+                lastFetchedCardId = null
+                refreshLiveStampeeCard(uniqueId)
+            } finally {
+                _uiState.update { it.copy(isSavingLoyalty = false) }
             }
         }
     }
@@ -362,6 +793,7 @@ class LaLunaViewModel(
                 state.cart + CartItem(
                     cartId = System.nanoTime(),
                     menuItemId = item.id,
+                    category = item.category,
                     name = item.name,
                     unitPrice = unitPrice,
                     qty = safeQty,
@@ -387,7 +819,19 @@ class LaLunaViewModel(
         }
     }
 
+    fun removeCartItem(cartId: Long) {
+        _uiState.update { state ->
+            val removed = state.cart.find { it.cartId == cartId }
+            val updated = state.cart.filterNot { it.cartId == cartId }
+            state.copy(
+                cart = updated,
+                toastMessage = if (removed != null) "Removed ${removed.name}" else state.toastMessage
+            )
+        }
+    }
+
     fun saveProfileContact(name: String, phone: String, onSaved: () -> Unit) {
+        if (_uiState.value.isSavingProfile) return
         val cleanName = name.trim()
         val cleanPhone = phone.trim()
         if (cleanName.isEmpty()) {
@@ -396,54 +840,169 @@ class LaLunaViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isSavingProfile = true) }
-            val result = if (currentUserId != null) {
-                repository.updateContactInfo(cleanName, cleanPhone)
-            } else {
-                guestStore.saveContactInfo(cleanName, cleanPhone)
+            try {
+                val result = if (currentUserId != null) {
+                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                        repository.updateContactInfo(cleanName, cleanPhone)
+                    } ?: Result.success(Unit)
+                } else {
+                    guestStore.saveContactInfo(cleanName, cleanPhone)
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        isSavingProfile = false,
+                        customerName = cleanName,
+                        customerPhone = cleanPhone,
+                        toastMessage = if (result.isSuccess) "Profile updated" else "Failed to save profile"
+                    )
+                }
+                if (result.isSuccess) onSaved()
+            } finally {
+                _uiState.update { it.copy(isSavingProfile = false) }
             }
-            _uiState.update { state ->
-                state.copy(
-                    isSavingProfile = false,
-                    customerName = cleanName,
-                    customerPhone = cleanPhone,
-                    toastMessage = if (result.isSuccess) "Profile updated" else "Failed to save profile"
-                )
-            }
-            if (result.isSuccess) onSaved()
         }
     }
 
-    fun saveLoyaltyCard(name: String, phone: String, cardUrl: String, onSuccess: () -> Unit = {}) {
+    fun signUpWithStampee(
+        name: String,
+        phone: String,
+        email: String = "",
+        onSuccess: () -> Unit = {}
+    ) {
+        if (_uiState.value.isSavingLoyalty) return
         val cleanName = name.trim()
-        val cleanPhone = phone.trim()
-        val cleanUrl = cardUrl.trim()
-        if (cleanName.isEmpty() || cleanPhone.isEmpty()) {
-            showToast("Please enter your Full Name and Registered Mobile Number.")
+        val cleanPhone = MenuCatalog.normalizePhoneInput(phone)
+        val cleanEmail = email.trim()
+
+        if (cleanName.isEmpty()) {
+            val msg = "Please enter your Full Name."
+            _uiState.update { it.copy(stampeeSyncError = msg, toastMessage = msg) }
             return
         }
+        if (!StampeeService.isValidPhoneNumber(cleanPhone)) {
+            val msg = "Mobile Number is required (at least 7 digits)."
+            _uiState.update { it.copy(stampeeSyncError = msg, toastMessage = msg) }
+            return
+        }
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSavingLoyalty = true) }
-            val result = if (currentUserId != null) {
-                repository.saveLoyaltyCard(cleanName, cleanPhone, cleanUrl)
-            } else {
-                guestStore.saveLoyaltyCard(cleanName, cleanPhone, cleanUrl)
+            _uiState.update { it.copy(isSavingLoyalty = true, stampeeSyncError = null) }
+            try {
+                val signupResult = StampeeService.registerCustomer(cleanName, cleanPhone, cleanEmail)
+                signupResult.fold(
+                    onSuccess = { issued ->
+                        val saveResult = if (currentUserId != null) {
+                            withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                                repository.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                            } ?: Result.success("SYNCED")
+                        } else {
+                            guestStore.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                        }
+                        _uiState.update { state ->
+                            if (saveResult.isSuccess) {
+                                state.copy(
+                                    isSavingLoyalty = false,
+                                    stampeeSyncError = null,
+                                    reEnrollNotice = null,
+                                    customerName = cleanName,
+                                    customerPhone = cleanPhone,
+                                    toastMessage = if (issued.outcome == "redirect_existing") {
+                                        "Existing Stampee card synced!"
+                                    } else {
+                                        "Signed up & synced with Stampee!"
+                                    }
+                                )
+                            } else {
+                                val saveErr = saveResult.exceptionOrNull()?.message
+                                    ?: "Registered on Stampee, but failed to save locally."
+                                state.copy(
+                                    isSavingLoyalty = false,
+                                    stampeeSyncError = saveErr,
+                                    toastMessage = "Could not save loyalty card."
+                                )
+                            }
+                        }
+                        if (saveResult.isSuccess) {
+                            lastFetchedCardId = null
+                            refreshLiveStampeeCard(issued.uniqueId)
+                            onSuccess()
+                        }
+                    },
+                    onFailure = { err ->
+                        val msg = err.message ?: "Unable to sync with Stampee. Please try again."
+                        _uiState.update {
+                            it.copy(
+                                isSavingLoyalty = false,
+                                stampeeSyncError = msg,
+                                toastMessage = msg
+                            )
+                        }
+                    }
+                )
+            } finally {
+                _uiState.update { it.copy(isSavingLoyalty = false) }
             }
-            _uiState.update { state ->
-                if (result.isSuccess) {
-                    state.copy(
-                        isSavingLoyalty = false,
-                        customerName = state.customerName.ifBlank { cleanName },
-                        customerPhone = state.customerPhone.ifBlank { cleanPhone },
-                        toastMessage = "Loyalty Card pinned to dashboard!"
-                    )
+        }
+    }
+
+    fun saveLoyaltyCard(
+        name: String,
+        phone: String,
+        cardUrl: String,
+        email: String = "",
+        onSuccess: () -> Unit = {}
+    ) {
+        if (_uiState.value.isSavingLoyalty) return
+        val cleanName = name.trim()
+        val cleanPhone = MenuCatalog.normalizePhoneInput(phone)
+        val cleanUrl = cardUrl.trim()
+
+        if (cleanName.isEmpty() || !StampeeService.isValidPhoneNumber(cleanPhone)) {
+            val msg = "Please enter your Full Name and a valid Mobile Number (required)."
+            _uiState.update { it.copy(stampeeSyncError = msg, toastMessage = msg) }
+            return
+        }
+
+        val uniqueId = MenuCatalog.extractStampeeCardUniqueId(cleanUrl)
+        if (uniqueId == null) {
+            signUpWithStampee(cleanName, cleanPhone, email, onSuccess)
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingLoyalty = true, stampeeSyncError = null) }
+            try {
+                val result = if (currentUserId != null) {
+                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                        repository.saveLoyaltyCard(cleanName, cleanPhone, cleanUrl)
+                    } ?: Result.success("SYNCED")
                 } else {
-                    state.copy(
-                        isSavingLoyalty = false,
-                        toastMessage = "Could not save loyalty card. Please try again."
-                    )
+                    guestStore.saveLoyaltyCard(cleanName, cleanPhone, cleanUrl)
                 }
+                _uiState.update { state ->
+                    if (result.isSuccess) {
+                        state.copy(
+                            isSavingLoyalty = false,
+                            customerName = cleanName,
+                            customerPhone = cleanPhone,
+                            toastMessage = "Loyalty Card saved & synced!"
+                        )
+                    } else {
+                        state.copy(
+                            isSavingLoyalty = false,
+                            stampeeSyncError = result.exceptionOrNull()?.message,
+                            toastMessage = "Could not save loyalty card. Please try again."
+                        )
+                    }
+                }
+                if (result.isSuccess) {
+                    lastFetchedCardId = null
+                    refreshLiveStampeeCard(uniqueId)
+                    onSuccess()
+                }
+            } finally {
+                _uiState.update { it.copy(isSavingLoyalty = false) }
             }
-            if (result.isSuccess) onSuccess()
         }
     }
 
@@ -452,14 +1011,17 @@ class LaLunaViewModel(
         onReceiptReady: (SubmittedOrderReceipt) -> Unit
     ) {
         val state = _uiState.value
+        if (state.isSubmittingOrder) return
         if (state.cart.isEmpty()) {
-            _uiState.update { it.copy(checkoutValidationError = "Your cart is empty.") }
+            val msg = "Your cart is empty."
+            _uiState.update { it.copy(checkoutValidationError = msg, toastMessage = msg) }
             return
         }
         val name = state.customerName.trim()
         val phone = state.customerPhone.trim()
         if (name.isEmpty() || phone.isEmpty()) {
-            _uiState.update { it.copy(checkoutValidationError = "Please enter your Full Name and Mobile Number.") }
+            val msg = "Please enter your Full Name and Mobile Number."
+            _uiState.update { it.copy(checkoutValidationError = msg, toastMessage = msg) }
             return
         }
 
@@ -468,7 +1030,8 @@ class LaLunaViewModel(
         when (state.orderMode) {
             OrderMode.DINE_IN -> {
                 if (state.dineDate.isBlank() || state.dineTime.isBlank()) {
-                    _uiState.update { it.copy(checkoutValidationError = "Please select your Arrival Date and Time.") }
+                    val msg = "Please select your Arrival Date and Time."
+                    _uiState.update { it.copy(checkoutValidationError = msg, toastMessage = msg) }
                     return
                 }
                 modeHeader = "🍽️ ADVANCE DINE-IN"
@@ -484,7 +1047,8 @@ class LaLunaViewModel(
                     "ASAP (15–20 mins)"
                 } else {
                     if (state.pickupTime.isBlank()) {
-                        _uiState.update { it.copy(checkoutValidationError = "Please select your Preferred Pick-up Time.") }
+                        val msg = "Please select your Preferred Pick-up Time."
+                        _uiState.update { it.copy(checkoutValidationError = msg, toastMessage = msg) }
                         return
                     }
                     formatTime12h(state.pickupTime)
@@ -494,14 +1058,25 @@ class LaLunaViewModel(
             }
             OrderMode.DELIVERY -> {
                 val addr = state.deliveryAddress.trim()
-                if (addr.isEmpty()) {
-                    _uiState.update { it.copy(checkoutValidationError = "Please enter your Complete Delivery Address & Landmark.") }
+                val lat = state.pinnedLatitude
+                val lng = state.pinnedLongitude
+                if (addr.isEmpty() && (lat == null || lng == null)) {
+                    val msg = "Please pin your location on the map or enter your Delivery Address."
+                    _uiState.update {
+                        it.copy(checkoutValidationError = msg, toastMessage = msg)
+                    }
                     return
+                }
+                val resolvedAddr = addr.ifBlank {
+                    String.format(Locale.US, "Pinned Location (%.5f, %.5f)", lat, lng)
                 }
                 val notes = state.deliveryNotes.trim()
                 modeHeader = "🛵 DELIVERY"
                 modeDetails = buildString {
-                    append("📍 Address: $addr")
+                    append("📍 Address: $resolvedAddr")
+                    if (lat != null && lng != null) {
+                        append(String.format(Locale.US, "\n📌 Map Pin: https://maps.google.com/?q=%.6f,%.6f", lat, lng))
+                    }
                     if (notes.isNotEmpty()) append("\n📝 Rider Notes: $notes")
                 }
             }
@@ -509,11 +1084,13 @@ class LaLunaViewModel(
 
         val ref = "#LL-${Random.nextInt(1000, 10000)}"
         val subtotal = state.subtotal
-        val deliveryFee = state.deliveryFee
+        val takeawayBoxCount = state.takeawayBoxCount
+        val takeawayBoxFee = state.takeawayBoxFee
+        val deliveryFee = takeawayBoxFee
         val grandTotal = state.grandTotal
         val itemCount = state.totalItemCount
         val paymentLabel = if (state.paymentMethod == PaymentMethod.CASH) {
-            state.orderMode.cashPaymentLabel()
+            "Cash (${state.orderMode.cashPaymentLabel()})"
         } else {
             state.paymentMethod.label
         }
@@ -534,12 +1111,21 @@ class LaLunaViewModel(
             ""
         }
 
-        val earnedPoints = MenuCatalog.calculateCartLoyaltyPoints(state.cart)
-        val deliverySummaryLine = if (state.orderMode == OrderMode.DELIVERY) {
-            val feeText = if (deliveryFee == 0) "FREE" else "₱$deliveryFee"
-            "\nDelivery Fee: $feeText"
+        val takeawayBoxSummaryLine = if (takeawayBoxFee > 0) {
+            "\nTakeaway Box ($takeawayBoxCount food item${if (takeawayBoxCount == 1) "" else "s"} × ₱${MenuCatalog.TAKEAWAY_BOX_FEE_PER_ITEM}): ₱$takeawayBoxFee"
         } else {
             ""
+        }
+        val deliverySummaryLine = if (state.orderMode == OrderMode.DELIVERY) {
+            "\nDelivery Area: Catarman only (Brgy. Tangaro–Compol)" +
+                "\nDelivery Fee: Confirmed in FB Messenger upon order confirmation"
+        } else {
+            ""
+        }
+        val totalSummaryLine = if (state.orderMode == OrderMode.DELIVERY) {
+            "ITEMS TOTAL: ₱$grandTotal (+ Delivery Fee TBD in Messenger)"
+        } else {
+            "TOTAL: ₱$grandTotal"
         }
 
         val orderMessage = buildString {
@@ -552,13 +1138,13 @@ class LaLunaViewModel(
             append("📋 ORDER ITEMS:\n")
             append("$itemsLines\n\n")
             append("💰 SUMMARY:\n")
-            append("Subtotal: ₱$subtotal$deliverySummaryLine\n")
-            append("TOTAL: ₱$grandTotal\n")
+            append("Subtotal: ₱$subtotal$takeawayBoxSummaryLine$deliverySummaryLine\n")
+            append("$totalSummaryLine\n")
             append("💳 Payment: $paymentLabel\n")
-            append("⭐ Loyalty Points Earned: +$earnedPoints pt(s)")
+            append("🎟️ Stampee Card: Staff will add stamp upon confirmation")
         }
 
-        val messengerUrl = "${MenuCatalog.MESSENGER_BASE_URL}?text=${Uri.encode(orderMessage)}"
+        val messengerUrl = MenuCatalog.buildMessengerPrefillUrl(orderMessage)
         val receipt = SubmittedOrderReceipt(
             orderRef = ref,
             orderSlip = orderMessage,
@@ -567,85 +1153,135 @@ class LaLunaViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmittingOrder = true, checkoutValidationError = null) }
-            val result = if (currentUserId != null) {
-                repository.createOrder(
-                    orderRef = ref,
-                    orderMode = state.orderMode,
-                    customerName = name,
-                    customerPhone = phone,
-                    memberId = activeMemberId,
-                    modeDetails = modeDetails,
-                    itemsSummary = itemsCompactSummary,
-                    itemCount = itemCount,
-                    subtotal = subtotal,
-                    deliveryFee = deliveryFee,
-                    paymentMethod = paymentLabel,
-                    orderSlip = orderMessage
-                )
-            } else {
-                guestStore.addOrder(
-                    orderRef = ref,
-                    orderMode = state.orderMode,
-                    customerName = name,
-                    customerPhone = phone,
-                    memberId = activeMemberId,
-                    modeDetails = modeDetails,
-                    itemsSummary = itemsCompactSummary,
-                    itemCount = itemCount,
-                    subtotal = subtotal,
-                    deliveryFee = deliveryFee,
-                    paymentMethod = paymentLabel,
-                    orderSlip = orderMessage
-                )
-            }
-            // Award loyalty points towards a FREE DRINK
-            if (earnedPoints > 0) {
-                if (currentUserId != null) {
-                    repository.addLoyaltyPoints(earnedPoints)
+            try {
+                val result = if (currentUserId != null) {
+                    // Bound Firestore server-ack wait so offline/slow networks never stick the Messenger CTA;
+                    // Firestore SDK still commits locally and syncs automatically once online.
+                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                        repository.createOrder(
+                            orderRef = ref,
+                            orderMode = state.orderMode,
+                            customerName = name,
+                            customerPhone = phone,
+                            memberId = activeMemberId,
+                            modeDetails = modeDetails,
+                            itemsSummary = itemsCompactSummary,
+                            itemCount = itemCount,
+                            subtotal = subtotal,
+                            deliveryFee = deliveryFee,
+                            paymentMethod = paymentLabel,
+                            orderSlip = orderMessage
+                        )
+                    } ?: Result.success("queued_offline")
                 } else {
-                    guestStore.addLoyaltyPoints(earnedPoints)
+                    guestStore.addOrder(
+                        orderRef = ref,
+                        orderMode = state.orderMode,
+                        customerName = name,
+                        customerPhone = phone,
+                        memberId = activeMemberId,
+                        modeDetails = modeDetails,
+                        itemsSummary = itemsCompactSummary,
+                        itemCount = itemCount,
+                        subtotal = subtotal,
+                        deliveryFee = deliveryFee,
+                        paymentMethod = paymentLabel,
+                        orderSlip = orderMessage
+                    )
                 }
-            }
-            // Remember customer's contact details if not yet saved
-            if (currentUserId != null) {
-                if (profile != null && profile.phone.isBlank() && phone.isNotBlank()) {
-                    repository.updateContactInfo(name, phone)
-                }
-            } else {
-                if (profile == null || profile.phone.isBlank()) {
-                    guestStore.saveContactInfo(name, phone)
-                }
-            }
-            _uiState.update {
-                it.copy(
-                    isSubmittingOrder = false,
-                    cart = emptyList(),
-                    lastReceipt = receipt,
-                    toastMessage = if (result.isSuccess) {
-                        "Order $ref saved! +$earnedPoints Loyalty Pt(s) earned!"
-                    } else {
-                        "Order slip ready — opening Messenger"
+                // Remember customer's contact details asynchronously so it never blocks checkout
+                if (currentUserId != null) {
+                    if (profile != null && profile.phone.isBlank() && phone.isNotBlank()) {
+                        viewModelScope.launch {
+                            withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                                repository.updateContactInfo(name, phone)
+                            }
+                        }
                     }
-                )
+                } else {
+                    if (profile == null || profile.phone.isBlank()) {
+                        guestStore.saveContactInfo(name, phone)
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isSubmittingOrder = false,
+                        cart = emptyList(),
+                        lastReceipt = receipt,
+                        toastMessage = if (result.isSuccess) {
+                            "Order $ref saved! Opening Messenger..."
+                        } else {
+                            "Order slip ready — opening Messenger"
+                        }
+                    )
+                }
+                onReceiptReady(receipt)
+            } finally {
+                _uiState.update { it.copy(isSubmittingOrder = false) }
             }
-            onReceiptReady(receipt)
+        }
+    }
+
+    fun simulateNextStaffUpdate(order: CafeOrder) {
+        val orderId = order.id
+        if (orderId.isBlank()) return
+        val nextStatus = order.resolvedStatus().nextSimulatedStaffStatus() ?: return
+        val mode = order.resolvedOrderMode()
+        cancelStaffSimulation(orderId)
+        viewModelScope.launch {
+            val result = persistOrderStatus(orderId, nextStatus.wireValue)
+            val toast = when (nextStatus) {
+                OrderStatus.CONFIRMED -> if (mode == OrderMode.DELIVERY) {
+                    "${order.orderRef} received in Messenger! Prep takes 20–30 mins before Out for Delivery."
+                } else {
+                    "Cafe staff confirmed ${order.orderRef} — now preparing!"
+                }
+                OrderStatus.READY -> "${order.orderRef} is now ${nextStatus.displayLabel(mode)}!"
+                else -> "Order status updated"
+            }
+            showToast(if (result.isSuccess) toast else "Unable to update order status")
         }
     }
 
     fun markOrderStatus(orderId: String, newStatus: String) {
+        if (newStatus == OrderStatus.COMPLETED.wireValue || newStatus == OrderStatus.CANCELLED.wireValue) {
+            cancelStaffSimulation(orderId)
+        }
+        viewModelScope.launch {
+            val result = persistOrderStatus(orderId, newStatus)
+            val label = when (newStatus) {
+                OrderStatus.CONFIRMED.wireValue -> "Order confirmed by Cafe staff"
+                OrderStatus.READY.wireValue -> "Order is ready / out for delivery!"
+                OrderStatus.COMPLETED.wireValue -> "Order marked completed"
+                OrderStatus.CANCELLED.wireValue -> "Order cancelled"
+                else -> "Order status updated"
+            }
+            showToast(if (result.isSuccess) label else "Unable to update order status")
+        }
+    }
+
+    fun deleteOrder(orderId: String, orderRef: String) {
+        if (orderId.isBlank()) return
+        cancelStaffSimulation(orderId)
         viewModelScope.launch {
             val result = if (currentUserId != null) {
-                repository.updateOrderStatus(orderId, newStatus)
+                withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                    repository.deleteOrder(orderId)
+                } ?: Result.success(Unit)
             } else {
-                guestStore.updateOrderStatus(orderId, newStatus)
+                guestStore.deleteOrder(orderId)
             }
-            val label = if (newStatus == "completed") "Order marked completed" else "Order cancelled"
-            showToast(if (result.isSuccess) label else "Unable to update order status")
+            val label = if (orderRef.isNotBlank()) "Deleted order $orderRef" else "Order deleted"
+            showToast(if (result.isSuccess) label else "Unable to delete order")
         }
     }
 
     private companion object {
         const val TAG = "LaLunaVM"
         const val STOP_TIMEOUT_MILLIS = 5000L
+        const val FIRESTORE_WRITE_TIMEOUT_MS = 3500L
+        const val SIMULATED_CONFIRM_DELAY_SECONDS = 8
+        const val SIMULATED_READY_DELAY_SECONDS = 10
+        const val SIMULATED_DELIVERY_PREP_DELAY_SECONDS = 25 * 60 // 20–30 mins delivery prep after Messenger confirmation
     }
 }

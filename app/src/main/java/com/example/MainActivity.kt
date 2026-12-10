@@ -54,6 +54,8 @@ import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.RestaurantMenu
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,7 +90,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -102,7 +108,6 @@ import com.example.data.MenuItem
 import com.example.ui.LaLunaViewModel
 import com.example.ui.UiState
 import com.example.ui.components.CartCheckoutSheet
-import com.example.ui.components.FreeDrinkVoucherDialog
 import com.example.ui.components.ItemCustomizationSheet
 import com.example.ui.components.LaLunaHorizontalLogo
 import com.example.ui.components.OrderSuccessDialog
@@ -196,6 +201,7 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val ordersState by viewModel.ordersState.collectAsStateWithLifecycle()
+    val completedLoyaltyCards by viewModel.completedLoyaltyCards.collectAsStateWithLifecycle()
     val profile = (profileState as? UiState.Success)?.data
 
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.MENU) }
@@ -208,6 +214,32 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
     // Navigate back from Rewards/Orders to Menu on system back press
     BackHandler(enabled = currentDestination != AppDestination.MENU) {
         currentDestination = AppDestination.MENU
+    }
+
+    // Live Auto-Sync: refresh Stampee card on app resume, when opening Rewards, and every 10s while on Rewards
+    val activeCardUniqueId = remember(profile?.loyaltyCardUrl) {
+        MenuCatalog.extractStampeeCardUniqueId(profile?.loyaltyCardUrl.orEmpty()).orEmpty()
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, activeCardUniqueId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && activeCardUniqueId.isNotBlank()) {
+                viewModel.refreshLiveStampeeCard(activeCardUniqueId, showFeedback = false, silent = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(currentDestination, activeCardUniqueId) {
+        if (currentDestination == AppDestination.REWARDS && activeCardUniqueId.isNotBlank()) {
+            viewModel.refreshLiveStampeeCard(activeCardUniqueId, showFeedback = false, silent = true)
+            while (true) {
+                delay(10_000L)
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    viewModel.refreshLiveStampeeCard(activeCardUniqueId, showFeedback = false, silent = true)
+                }
+            }
+        }
     }
 
     // Auto-dismiss interactive toast
@@ -236,20 +268,86 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
         label = "cartBounce"
     )
 
-    fun copyToClipboard(text: String) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("LaLuna Order Slip", text))
-        viewModel.showToast("Order slip copied!")
+    fun copyToClipboard(text: String, showToast: Boolean = true) {
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("LaLuna Order Slip", text))
+            if (showToast) {
+                viewModel.showToast("Order slip copied!")
+            }
+        } catch (_: Exception) {
+            if (showToast) {
+                viewModel.showToast("Unable to copy order slip.")
+            }
+        }
+    }
+
+    fun shareOrderToMessengerApp(orderSlip: String) {
+        val messengerPackages = listOf("com.facebook.orca", "com.facebook.mlite")
+        for (pkg in messengerPackages) {
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, orderSlip)
+                putExtra(Intent.EXTRA_SUBJECT, "LaLuna Grill + Cafe Order")
+                setPackage(pkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (sendIntent.resolveActivity(context.packageManager) != null) {
+                try {
+                    context.startActivity(sendIntent)
+                    return
+                } catch (_: Exception) {
+                    // Try next package
+                }
+            }
+        }
+        val chooser = Intent.createChooser(
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, orderSlip)
+            },
+            "Send Order to LaLuna Grill + Cafe"
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(chooser)
+        } catch (_: Exception) {
+            viewModel.showToast("Unable to open Messenger share.")
+        }
+    }
+
+    fun sendOrderViaMessenger(orderSlip: String, messengerUrl: String) {
+        val targetUrl = messengerUrl.ifBlank { MenuCatalog.buildMessengerPrefillUrl(orderSlip) }
+        // Directly open https://m.me/laluna.cmg?text=<entire order details> so the LaLuna
+        // Grill + Cafe chat opens immediately with the order pre-filled (no copy & paste).
+        try {
+            val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(viewIntent)
+            return
+        } catch (_: Exception) {
+            // Fall through to direct Messenger share intent if no browser/App Link handler exists
+        }
+        shareOrderToMessengerApp(orderSlip)
     }
 
     fun openExternalUrl(url: String) {
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             viewModel.showToast("No browser or Messenger app found.")
+        } catch (_: Exception) {
+            viewModel.showToast("Unable to open link right now.")
         }
     }
+
+    val activeOrderCount = (ordersState as? UiState.Success)?.data
+        ?.count { it.resolvedStatus().isActiveTracking } ?: 0
 
     BoxWithConstraints(
         modifier = Modifier
@@ -269,8 +367,8 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
                         .firstOrNull()
                         .orEmpty()
                         .ifBlank { "Guest" },
-                    hasActiveLoyalty = profile?.loyaltyActive == true && profile.loyaltyMemberId.isNotBlank(),
-                    loyaltyPoints = (profile?.loyaltyPoints ?: 0L).toInt(),
+                    hasActiveLoyalty = profile?.loyaltyActive == true &&
+                        MenuCatalog.isValidCustomerCardUrl(profile.loyaltyCardUrl),
                     cartCount = uiState.totalItemCount,
                     cartScale = cartScale,
                     onLogoClick = {
@@ -295,10 +393,32 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
                                 selected = selected,
                                 onClick = { currentDestination = dest },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
-                                    )
+                                    if (dest == AppDestination.ORDERS && activeOrderCount > 0) {
+                                        BadgedBox(
+                                            badge = {
+                                                Badge(
+                                                    containerColor = LunaEmerald,
+                                                    contentColor = Color(0xFF0A0A0D)
+                                                ) {
+                                                    Text(
+                                                        text = "$activeOrderCount",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Black
+                                                    )
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = stringResource(dest.labelRes)
+                                            )
+                                        }
+                                    } else {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes)
+                                        )
+                                    }
                                 },
                                 label = {
                                     Text(
@@ -338,10 +458,32 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
                                     selected = selected,
                                     onClick = { currentDestination = dest },
                                     icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes)
-                                        )
+                                        if (dest == AppDestination.ORDERS && activeOrderCount > 0) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge(
+                                                        containerColor = LunaEmerald,
+                                                        contentColor = Color(0xFF0A0A0D)
+                                                    ) {
+                                                        Text(
+                                                            text = "$activeOrderCount",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Black
+                                                        )
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                    contentDescription = stringResource(dest.labelRes)
+                                                )
+                                            }
+                                        } else {
+                                            Icon(
+                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = stringResource(dest.labelRes)
+                                            )
+                                        }
                                     },
                                     label = {
                                         Text(
@@ -377,8 +519,6 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
                                 AppDestination.MENU -> {
                                     MenuScreen(
                                         uiState = uiState,
-                                        profile = profile,
-                                        isCloudSynced = user != null,
                                         listState = menuListState,
                                         onModeChange = viewModel::setOrderMode,
                                         onSearchChange = viewModel::setSearchQuery,
@@ -394,14 +534,64 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
                                 AppDestination.REWARDS -> {
                                     RewardsScreen(
                                         profile = profile,
+                                        liveCard = uiState.stampeeLiveCard,
+                                        isLoadingLiveCard = uiState.isLoadingStampeeCard,
                                         isCloudSynced = user != null,
                                         isSavingLoyalty = uiState.isSavingLoyalty,
-                                        isUpdatingPoints = uiState.isUpdatingPoints,
-                                        onCollectStamp = viewModel::collectCounterStamp,
-                                        onRedeemFreeDrink = viewModel::redeemFreeDrink,
+                                        syncError = uiState.stampeeSyncError,
+                                        defaultName = uiState.customerName,
+                                        defaultPhone = uiState.customerPhone,
+                                        defaultEmail = user?.email.orEmpty(),
+                                        completedCardsCount = completedLoyaltyCards.size,
+                                        reEnrollNotice = uiState.reEnrollNotice,
+                                        lastCompletedCardUrl = uiState.lastCompletedCardUrl,
+                                        lastCompletedCardId = uiState.lastCompletedCardId,
                                         onOpenAccount = { showProfileSheet = true },
-                                        onSaveLoyaltyCard = viewModel::saveLoyaltyCard,
-                                        onOpenExternalUrl = ::openExternalUrl,
+                                        onSignUpWithStampee = { name, phone, email ->
+                                            viewModel.signUpWithStampee(name, phone, email)
+                                        },
+                                        onReEnrollLoyaltyCard = { name, phone, email, prevUrl, prevCard, onFinished ->
+                                            viewModel.reEnrollLoyaltyCard(
+                                                name = name,
+                                                phone = phone,
+                                                email = email,
+                                                previousCardUrl = prevUrl,
+                                                previousCard = prevCard,
+                                                onFinished = onFinished
+                                            )
+                                        },
+                                        onRestorePreviousCard = { cardUrl ->
+                                            viewModel.restorePreviousLoyaltyCard(cardUrl, profile)
+                                        },
+                                        onMessageStaffForNewCard = { completedId, memberName, memberPhone ->
+                                            val requestMsg = buildString {
+                                                append("🎟️ LALUNA LOYALTY RE-ENROLLMENT REQUEST\n")
+                                                append("Hi LaLuna Grill + Cafe! I have completed my 8-stamp loyalty card and would like to re-enroll for a new loyalty card.\n\n")
+                                                append("👤 Name: ${memberName.ifBlank { "LaLuna Member" }}\n")
+                                                if (memberPhone.isNotBlank()) append("📱 Mobile: $memberPhone\n")
+                                                if (completedId.isNotBlank()) append("🪪 Completed Card ID: $completedId\n")
+                                            }
+                                            val url = MenuCatalog.buildMessengerPrefillUrl(requestMsg)
+                                            sendOrderViaMessenger(requestMsg, url)
+                                        },
+                                        onRefreshLiveCard = { uniqueId ->
+                                            viewModel.refreshLiveStampeeCard(uniqueId, showFeedback = true)
+                                        },
+                                        onSaveLoyaltyCard = { name, phone, cardUrl, onSaved ->
+                                            viewModel.saveLoyaltyCard(
+                                                name = name,
+                                                phone = phone,
+                                                cardUrl = cardUrl,
+                                                email = user?.email.orEmpty(),
+                                                onSuccess = onSaved
+                                            )
+                                        },
+                                        onPinObservedCardUrl = { url, phone, name ->
+                                            viewModel.pinObservedStampeeCardUrl(url, profile, phone, name)
+                                        },
+                                        onResetToSignup = {
+                                            viewModel.resetToStampeeSignup(profile)
+                                        },
                                         hasFloatingCart = uiState.totalItemCount > 0
                                     )
                                 }
@@ -409,11 +599,21 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
                                 AppDestination.ORDERS -> {
                                     OrdersScreen(
                                         ordersState = ordersState,
+                                        cart = uiState.cart,
+                                        takeawayBoxCount = uiState.takeawayBoxCount,
+                                        takeawayBoxFee = uiState.takeawayBoxFee,
+                                        cartGrandTotal = uiState.grandTotal,
                                         isCloudSynced = user != null,
+                                        staffUpdateCountdowns = uiState.staffUpdateCountdowns,
                                         onBrowseMenu = { currentDestination = AppDestination.MENU },
+                                        onUpdateCartItemQty = viewModel::updateCartItemQty,
+                                        onRemoveCartItem = viewModel::removeCartItem,
+                                        onOpenCheckout = { showCartSheet = true },
                                         onCopySlip = ::copyToClipboard,
-                                        onOpenMessenger = ::openExternalUrl,
+                                        onOpenMessenger = ::sendOrderViaMessenger,
+                                        onSimulateStaffUpdate = viewModel::simulateNextStaffUpdate,
                                         onMarkStatus = viewModel::markOrderStatus,
+                                        onDeleteOrder = viewModel::deleteOrder,
                                         hasFloatingCart = uiState.totalItemCount > 0
                                     )
                                 }
@@ -543,9 +743,13 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
         CartCheckoutSheet(
             uiState = uiState,
             profile = profile,
-            onDismiss = { showCartSheet = false },
+            onDismiss = {
+                showCartSheet = false
+                viewModel.clearCheckoutValidationError()
+            },
             onModeChange = viewModel::setOrderMode,
             onUpdateItemQty = viewModel::updateCartItemQty,
+            onRemoveItem = viewModel::removeCartItem,
             onOpenRewards = { currentDestination = AppDestination.REWARDS },
             onNameChange = viewModel::updateCustomerName,
             onPhoneChange = viewModel::updateCustomerPhone,
@@ -556,13 +760,15 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
             onPickupTypeChange = viewModel::setPickupScheduleType,
             onPickupTimeChange = viewModel::updatePickupTime,
             onDeliveryAddressChange = viewModel::updateDeliveryAddress,
+            onPinDeliveryLocation = viewModel::setPinnedDeliveryLocation,
+            onClearDeliveryPin = viewModel::clearPinnedDeliveryLocation,
             onDeliveryNotesChange = viewModel::updateDeliveryNotes,
             onPaymentMethodChange = viewModel::setPaymentMethod,
+            onShowToast = viewModel::showToast,
             onSubmitOrder = {
                 viewModel.submitOrder(profile) { receipt ->
                     showCartSheet = false
-                    copyToClipboard(receipt.orderSlip)
-                    openExternalUrl(receipt.messengerUrl)
+                    sendOrderViaMessenger(receipt.orderSlip, receipt.messengerUrl)
                 }
             }
         )
@@ -572,35 +778,13 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
     uiState.lastReceipt?.let { receipt ->
         OrderSuccessDialog(
             receipt = receipt,
-            onCopySlip = { copyToClipboard(receipt.orderSlip) },
-            onOpenMessenger = { openExternalUrl(receipt.messengerUrl) },
+            onShareToMessengerApp = { shareOrderToMessengerApp(receipt.orderSlip) },
+            onOpenMessenger = { sendOrderViaMessenger(receipt.orderSlip, receipt.messengerUrl) },
+            onTrackOrder = {
+                viewModel.clearReceipt()
+                currentDestination = AppDestination.ORDERS
+            },
             onDismiss = viewModel::clearReceipt
-        )
-    }
-
-    // Free Drink Voucher Dialog (after redeeming 10 loyalty points)
-    uiState.redeemedDrinkVoucher?.let { voucherCode ->
-        val voucherMsg = buildString {
-            append("🎉 LALUNA REWARDS — FREE DRINK VOUCHER 🎉\n")
-            append("Voucher Code: $voucherCode\n")
-            val mId = profile?.loyaltyMemberId
-            if (!mId.isNullOrBlank()) append("Member ID: $mId\n")
-            append("Redeeming 10 Loyalty Points for 1 FREE Signature Drink!")
-        }
-        FreeDrinkVoucherDialog(
-            voucherCode = voucherCode,
-            memberId = profile?.loyaltyMemberId?.takeIf { it.isNotBlank() },
-            onCopyCode = {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("LaLuna Free Drink Voucher", voucherCode))
-                viewModel.showToast("Voucher $voucherCode copied!")
-            },
-            onClaimOnMessenger = {
-                val url = "${MenuCatalog.MESSENGER_BASE_URL}?text=${Uri.encode(voucherMsg)}"
-                openExternalUrl(url)
-                viewModel.clearRedeemedVoucher()
-            },
-            onDismiss = viewModel::clearRedeemedVoucher
         )
     }
 
@@ -639,7 +823,6 @@ private fun LaLunaTopHeader(
     compact: Boolean,
     firstName: String,
     hasActiveLoyalty: Boolean,
-    loyaltyPoints: Int,
     cartCount: Int,
     cartScale: Float,
     onLogoClick: () -> Unit,
@@ -712,8 +895,7 @@ private fun LaLunaTopHeader(
                     }
                 }
 
-                // Rewards Chip with Live Points Indicator
-                val freeUnlocked = loyaltyPoints >= MenuCatalog.POINTS_FOR_FREE_DRINK
+                // Rewards / Stampee Card Chip
                 Surface(
                     modifier = Modifier
                         .height(40.dp)
@@ -721,10 +903,10 @@ private fun LaLunaTopHeader(
                         .clickable(onClick = onRewardsClick)
                         .testTag("header_rewards_button"),
                     shape = CircleShape,
-                    color = if (freeUnlocked || hasActiveLoyalty) LunaGreen.copy(alpha = 0.18f) else LunaCard,
+                    color = if (hasActiveLoyalty) LunaGreen.copy(alpha = 0.18f) else LunaCard,
                     border = BorderStroke(
                         1.dp,
-                        if (freeUnlocked || hasActiveLoyalty) LunaGreen.copy(alpha = 0.65f) else LunaOrange.copy(alpha = 0.55f)
+                        if (hasActiveLoyalty) LunaGreen.copy(alpha = 0.65f) else LunaOrange.copy(alpha = 0.55f)
                     )
                 ) {
                     Row(
@@ -735,20 +917,15 @@ private fun LaLunaTopHeader(
                         Icon(
                             imageVector = Icons.Filled.Star,
                             contentDescription = stringResource(R.string.cd_open_rewards),
-                            tint = if (freeUnlocked || hasActiveLoyalty) LunaEmerald else LunaOrangeLight,
+                            tint = if (hasActiveLoyalty) LunaEmerald else LunaOrangeLight,
                             modifier = Modifier.size(15.dp)
                         )
                         if (!compact) {
                             Text(
-                                text = when {
-                                    freeUnlocked -> "FREE!"
-                                    loyaltyPoints > 0 -> "$loyaltyPoints/${MenuCatalog.POINTS_FOR_FREE_DRINK} PTS"
-                                    hasActiveLoyalty -> "My Card"
-                                    else -> "Rewards"
-                                },
+                                text = if (hasActiveLoyalty) "My Card" else "Stampee",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (freeUnlocked || hasActiveLoyalty) LunaEmerald else Color.White
+                                color = if (hasActiveLoyalty) LunaEmerald else Color.White
                             )
                         }
                     }
