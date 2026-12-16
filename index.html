@@ -2,17 +2,19 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>LaLuna Grill + Cafe | Order & Rewards App</title>
 
   <!-- PWA & iOS / Android Installable App Meta Tags (relative paths for GitHub Pages) -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f0f11" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="LaLuna Cafe" />
-  <link rel="icon" type="image/png" href="./assets/laluna_logo_horizontal.png" />
-  <link rel="apple-touch-icon" href="./assets/laluna_logo_horizontal.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -42,16 +44,47 @@
     };
   </script>
   <style>
-    html { scroll-behavior: smooth; }
-    body { background-color: #0f0f11; color: #f4f4f5; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
+    html { scroll-behavior: smooth; color-scheme: dark; -webkit-text-size-adjust: 100%; }
+    body {
+      background-color: #0f0f11;
+      color: #f4f4f5;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+    body.modal-open { overflow: hidden; }
+    button, a, input, select, textarea { touch-action: manipulation; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .glass { background: rgba(15, 15, 17, 0.88); backdrop-filter: blur(14px); }
+    .glass {
+      background: rgba(15, 15, 17, 0.88);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+    .ios-safe-top { padding-top: env(safe-area-inset-top); }
+    .ios-safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    .ios-safe-bottom-lg { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+    .ios-sticky-subbar { top: calc(60px + env(safe-area-inset-top)); }
+    @media (min-width: 640px) {
+      .ios-sticky-subbar { top: calc(68px + env(safe-area-inset-top)); }
+    }
+    .ios-toast-pos { top: calc(1rem + env(safe-area-inset-top)); }
+    .ios-float-cart { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    .ios-drawer-height { height: 100vh; height: 100dvh; }
+    .ios-modal-max-h { max-height: 90vh; max-height: 90dvh; }
+    .ios-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     .glow-orange { box-shadow: 0 0 24px rgba(234, 88, 12, 0.34); }
     .glow-gold { box-shadow: 0 0 24px rgba(251, 191, 36, 0.34); }
     .glow-messenger { box-shadow: 0 0 24px rgba(0, 132, 255, 0.35); }
     input[type="date"]::-webkit-calendar-picker-indicator,
     input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+    input[type="date"], input[type="time"] { min-height: 2.5rem; }
+
+    /* Prevent iOS Safari auto-zoom on form fields (< 16px) */
+    @supports (-webkit-touch-callout: none) {
+      input, select, textarea { font-size: 16px !important; }
+    }
 
     @keyframes fadeSlideUp {
       from { opacity: 0; transform: translateY(14px); }
@@ -96,16 +129,16 @@
     }
   </style>
 </head>
-<body class="min-h-screen pb-28">
+<body class="min-h-screen ios-safe-bottom-lg">
 
   <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="fixed top-4 left-1/2 z-[70] pointer-events-none px-4 py-2.5 rounded-full bg-zinc-900/95 border border-luna-orange/70 shadow-2xl flex items-center gap-2 text-xs font-extrabold text-white whitespace-nowrap">
-    <span class="w-5 h-5 rounded-full bg-luna-green text-white flex items-center justify-center text-[10px]">✓</span>
-    <span id="toastText">Added to order!</span>
+  <div id="toast" class="fixed ios-toast-pos left-1/2 z-[70] pointer-events-none px-4 py-2.5 rounded-full bg-zinc-900/95 border border-luna-orange/70 shadow-2xl flex items-center gap-2 text-xs font-extrabold text-white whitespace-nowrap max-w-[92vw]">
+    <span class="w-5 h-5 rounded-full bg-luna-green text-white flex items-center justify-center text-[10px] shrink-0">✓</span>
+    <span id="toastText" class="truncate">Added to order!</span>
   </div>
 
   <!-- TOP HEADER -->
-  <header class="sticky top-0 z-40 glass border-b border-luna-border">
+  <header class="sticky top-0 z-40 glass ios-safe-top border-b border-luna-border">
     <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
 
       <!-- Official Horizontal LaLuna Logo (Moon + Flame on Left) -->
@@ -149,8 +182,8 @@
   <!-- MOBILE APP INSTALL BANNER -->
   <div id="mobileInstallBanner" class="sm:hidden max-w-5xl mx-auto px-4 pt-3 animate-card">
     <div class="rounded-xl bg-zinc-900 border border-luna-border px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-      <span class="text-zinc-300">📲 Get the <strong class="text-white font-extrabold">LaLuna App</strong> for <strong class="text-luna-orangeLight font-extrabold">iOS & Android</strong></span>
-      <button type="button" onclick="openInstallModal()" class="px-3 py-1 rounded-lg bg-luna-orange text-white font-extrabold shrink-0 active:scale-95 transition">Install</button>
+      <span id="mobileInstallBannerText" class="text-zinc-300">📲 Get the <strong class="text-white font-extrabold">LaLuna App</strong> for <strong class="text-luna-orangeLight font-extrabold">iOS &amp; Android</strong></span>
+      <button type="button" id="mobileInstallBannerBtn" onclick="openInstallModal()" class="px-3 py-1.5 rounded-lg bg-luna-orange text-white font-extrabold shrink-0 active:scale-95 transition">Install</button>
     </div>
   </div>
 
@@ -193,7 +226,7 @@
   </section>
 
   <!-- SEARCH & CATEGORY TABS -->
-  <section class="sticky top-[60px] sm:top-[68px] z-30 glass border-b border-luna-border py-3">
+  <section class="sticky ios-sticky-subbar z-30 glass border-b border-luna-border py-3">
     <div class="max-w-5xl mx-auto px-4 space-y-3">
       <div class="relative">
         <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
@@ -221,15 +254,15 @@
         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.1.55-.06.91.25 1.87.38 2.88.38 5.64 0 10-4.13 10-9.7C22 6.13 17.64 2 12 2zm5.98 7.45l-2.93 4.65c-.47.74-1.47.92-2.16.39l-2.33-1.75a.6.6 0 00-.72 0l-3.15 2.39c-.42.32-.97-.18-.69-.63l2.93-4.65c.47-.74 1.47-.92 2.16-.39l2.33 1.75a.6.6 0 00.72 0l3.15-2.39c.42-.32.97.18.69.63z"/></svg>
         Message LaLuna
       </a>
-      <button type="button" onclick="openInstallModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-card hover:bg-zinc-800 border border-luna-border text-xs font-extrabold text-zinc-200 hover:text-white transition active:scale-95">
-        📲 Install App
+      <button type="button" id="footerInstallBtn" onclick="openInstallModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-card hover:bg-zinc-800 border border-luna-border text-xs font-extrabold text-zinc-200 hover:text-white transition active:scale-95">
+        📲 Install App (iOS &amp; Android)
       </button>
     </div>
     <p class="text-[11px] text-zinc-500 font-medium">© 2026 <strong class="text-zinc-300 font-bold">LaLuna Grill + Cafe</strong> • Digital Loyalty Powered by <strong class="text-zinc-300 font-bold">Stampee</strong></p>
   </footer>
 
   <!-- FLOATING CART BAR -->
-  <div id="floatingCartBar" class="hidden fixed bottom-4 left-4 right-4 max-w-xl mx-auto z-40 animate-modal">
+  <div id="floatingCartBar" class="hidden fixed ios-float-cart left-4 right-4 max-w-xl mx-auto z-40 animate-modal">
     <button type="button" onclick="openCart()" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white rounded-2xl p-4 shadow-2xl glow-orange flex items-center justify-between transition transform active:scale-[0.97]">
       <div class="flex items-center gap-3">
         <span id="floatCount" class="bg-black/30 px-2.5 py-1 rounded-lg text-sm font-black">0</span>
@@ -278,22 +311,45 @@
 
   <!-- INSTALL APP MODAL (iOS & ANDROID) -->
   <div id="installModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-luna-card border border-luna-border w-full max-w-sm rounded-3xl p-6 space-y-4 text-center animate-modal">
-      <div class="w-14 h-14 rounded-2xl bg-luna-orange/20 border border-luna-orange/50 flex items-center justify-center text-2xl mx-auto">📲</div>
+    <div class="bg-luna-card border border-luna-border w-full max-w-sm rounded-3xl p-6 space-y-4 text-center ios-modal-max-h overflow-y-auto ios-scroll animate-modal">
+      <div class="w-16 h-16 rounded-2xl overflow-hidden border border-luna-orange/50 shadow-lg mx-auto bg-luna-bg">
+        <img src="./assets/apple-touch-icon.png" alt="LaLuna Cafe App Icon" class="w-full h-full object-cover" />
+      </div>
       <div>
-        <h3 class="text-lg font-black text-white">Install LaLuna App</h3>
-        <p class="text-xs text-zinc-400 mt-1">Add <strong class="text-white font-bold">LaLuna Grill + Cafe</strong> to your Home Screen for instant <strong class="text-luna-orangeLight font-bold">1-tap ordering</strong>.</p>
+        <h3 class="text-lg font-black text-white">Install LaLuna Cafe</h3>
+        <p class="text-xs text-zinc-400 mt-1">Add <strong class="text-white font-bold">LaLuna Grill + Cafe</strong> to your iPhone, iPad, or Android Home Screen for full-screen <strong class="text-luna-orangeLight font-bold">1-tap ordering</strong>.</p>
       </div>
       <div id="androidInstallBox" class="hidden">
         <button type="button" onclick="triggerNativeInstall()" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white font-black text-sm transition active:scale-95 glow-orange">INSTALL NOW</button>
       </div>
+      <div id="iosOpenInSafariAlert" class="hidden p-3.5 rounded-2xl bg-amber-500/15 border border-luna-gold/45 text-left text-xs text-zinc-200 space-y-2">
+        <div class="font-black text-luna-gold">🍎 Open in Safari to Install on iPhone / iPad</div>
+        <p class="leading-relaxed">Apple only allows adding apps to your Home Screen from <strong class="text-white font-extrabold">Safari</strong>. Copy this link and open it in Safari:</p>
+        <button type="button" onclick="copyAppUrlForSafari()" class="w-full py-2.5 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white font-black text-xs transition active:scale-95">📋 Copy App Link for Safari</button>
+      </div>
       <div class="bg-zinc-900 border border-luna-border rounded-2xl p-4 text-left text-xs text-zinc-300 space-y-2.5">
-        <div class="font-black text-white">🍎 For iPhone / iPad (Safari):</div>
-        <p>1. Tap the <strong class="text-white font-extrabold">Share</strong> icon (⬆️) at the bottom of Safari.</p>
-        <p>2. Scroll down and tap <strong class="text-luna-orangeLight font-extrabold">"Add to Home Screen"</strong>.</p>
-        <div class="font-black text-white pt-2 border-t border-luna-border">🤖 For Android (Chrome):</div>
-        <p>1. Tap the <strong class="text-white font-extrabold">⋮ Menu</strong> icon at the top right.</p>
-        <p>2. Tap <strong class="text-luna-orangeLight font-extrabold">"Install App"</strong> or <strong class="text-luna-orangeLight font-extrabold">"Add to Home screen"</strong>.</p>
+        <div id="iosInstallSteps" class="space-y-2">
+          <div class="font-black text-white flex items-center gap-1.5">
+            <span>🍎</span><span>For iPhone &amp; iPad (Safari):</span>
+          </div>
+          <p class="flex items-start gap-2 leading-relaxed">
+            <span class="w-5 h-5 rounded-full bg-luna-orange/20 border border-luna-orange/50 text-luna-orangeLight font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+            <span>Tap the <strong class="text-white font-extrabold">Share</strong> icon
+              <svg class="inline-block w-4 h-4 text-blue-400 -mt-0.5 mx-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12l-4 4m4-4l4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/>
+              </svg>
+              at the bottom of Safari.</span>
+          </p>
+          <p class="flex items-start gap-2 leading-relaxed">
+            <span class="w-5 h-5 rounded-full bg-luna-orange/20 border border-luna-orange/50 text-luna-orangeLight font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+            <span>Scroll down and tap <strong class="text-luna-orangeLight font-extrabold">"Add to Home Screen"</strong>, then tap <strong class="text-white font-extrabold">Add</strong>.</span>
+          </p>
+        </div>
+        <div id="androidInstallSteps" class="space-y-2 pt-2.5 border-t border-luna-border">
+          <div class="font-black text-white">🤖 For Android (Chrome):</div>
+          <p>1. Tap the <strong class="text-white font-extrabold">⋮ Menu</strong> icon at the top right.</p>
+          <p>2. Tap <strong class="text-luna-orangeLight font-extrabold">"Install App"</strong> or <strong class="text-luna-orangeLight font-extrabold">"Add to Home screen"</strong>.</p>
+        </div>
       </div>
       <button type="button" onclick="closeModal('installModal')" class="w-full py-2.5 rounded-xl border border-luna-border text-zinc-300 hover:text-white text-xs font-extrabold">Close</button>
     </div>
@@ -301,7 +357,7 @@
 
   <!-- ITEM CUSTOMIZATION MODAL -->
   <div id="itemModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-luna-card border border-luna-border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden max-h-[90vh] flex flex-col animate-modal">
+    <div class="bg-luna-card border border-luna-border w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden ios-modal-max-h flex flex-col animate-modal">
       <div class="p-5 border-b border-luna-border flex justify-between items-start shrink-0">
         <div>
           <div class="flex flex-wrap items-center gap-2">
@@ -313,8 +369,8 @@
         </div>
         <button type="button" onclick="closeModal('itemModal')" class="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
       </div>
-      <div id="modalOptions" class="p-5 space-y-5 overflow-y-auto"></div>
-      <div class="p-4 border-t border-luna-border bg-zinc-900/90 flex items-center gap-3 shrink-0">
+      <div id="modalOptions" class="p-5 space-y-5 overflow-y-auto ios-scroll"></div>
+      <div class="p-4 ios-safe-bottom border-t border-luna-border bg-zinc-900/90 flex items-center gap-3 shrink-0">
         <div class="flex items-center bg-luna-card border border-luna-border rounded-xl">
           <button type="button" onclick="adjustModalQty(-1)" class="px-3.5 py-2.5 text-lg font-black text-zinc-400 hover:text-white active:scale-90 transition">−</button>
           <span id="modalQty" class="px-2 font-black text-white">1</span>
@@ -330,8 +386,8 @@
 
   <!-- CART & MESSENGER CHECKOUT DRAWER -->
   <div id="cartModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
-    <div class="bg-luna-card border-l border-luna-border w-full max-w-md h-full flex flex-col animate-drawer">
-      <div class="p-4 sm:p-5 border-b border-luna-border space-y-3 shrink-0">
+    <div class="bg-luna-card border-l border-luna-border w-full max-w-md ios-drawer-height flex flex-col animate-drawer">
+      <div class="p-4 sm:p-5 ios-safe-top border-b border-luna-border space-y-3 shrink-0">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-lg font-black text-white">YOUR ORDER</h2>
@@ -346,7 +402,7 @@
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <div class="flex-1 overflow-y-auto ios-scroll p-5 space-y-5">
         <div id="cartItemsList" class="space-y-3"></div>
         <div id="cartLoyaltyBanner" class="p-3 rounded-xl bg-zinc-900 border border-luna-orange/40 flex items-center justify-between gap-2 text-xs"></div>
 
@@ -430,7 +486,7 @@
         </div>
       </div>
 
-      <div id="cartFooter" class="hidden p-5 border-t border-luna-border bg-zinc-900/95 space-y-3 shrink-0">
+      <div id="cartFooter" class="hidden p-5 ios-safe-bottom border-t border-luna-border bg-zinc-900/95 space-y-3 shrink-0">
         <div class="space-y-1.5 text-sm">
           <div class="flex justify-between text-zinc-400 font-semibold"><span>Subtotal</span><span id="sumSubtotal" class="text-zinc-200 font-bold">₱0</span></div>
           <div id="sumTakeawayBoxRow" class="hidden flex justify-between items-center text-luna-gold font-bold gap-2"><span id="sumTakeawayBoxLabel">Takeaway Box (0 × ₱5)</span><span id="sumTakeawayBoxFee" class="font-extrabold">₱0</span></div>
@@ -724,7 +780,7 @@
       <pre id="orderSlipPreview" class="bg-zinc-900 border border-luna-border rounded-2xl p-3.5 text-left text-[11px] text-zinc-300 font-mono whitespace-pre-wrap max-h-44 overflow-y-auto"></pre>
       <button type="button" onclick="closeModal('successModal'); openHistoryModal();" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-black tracking-wide transition active:scale-95 glow-orange">📡 Track Live Order Status</button>
       <button type="button" id="shareMessengerDirectBtn" onclick="shareOrderToMessenger()" class="hidden w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-luna-border text-white text-xs font-black tracking-wide transition active:scale-95">📲 Share Full Order Text</button>
-      <button type="button" onclick="reopenMessenger()" class="w-full py-3 rounded-xl bg-luna-messenger hover:bg-blue-500 text-white text-xs font-extrabold transition active:scale-95 glow-messenger">💬 Open Messenger (m.me/laluna.cmg)</button>
+      <a id="openMessengerAnchor" href="https://m.me/laluna.cmg" target="_blank" rel="noopener noreferrer" onclick="return handleMessengerAnchorClick(event)" class="block w-full py-3 rounded-xl bg-luna-messenger hover:bg-blue-500 text-white text-xs font-extrabold transition active:scale-95 glow-messenger">💬 Open Messenger (m.me/laluna.cmg)</a>
       <button type="button" onclick="closeModal('successModal')" class="w-full py-2.5 rounded-xl border border-luna-border text-zinc-300 hover:text-white text-xs font-bold">Back to Menu</button>
     </div>
   </div>
@@ -816,18 +872,101 @@
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
+        ta.contentEditable = 'true';
+        ta.readOnly = true;
         ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '0';
         ta.style.opacity = '0';
-        ta.style.pointerEvents = 'none';
+        ta.style.fontSize = '16px';
         document.body.appendChild(ta);
+        ta.focus();
         ta.select();
+        ta.setSelectionRange(0, text.length);
         const ok = document.execCommand('copy');
         document.body.removeChild(ta);
         return ok;
       } catch {
         return false;
       }
+    }
+
+    // Platform Detection (iOS / iPadOS / Standalone Home Screen PWA)
+    function isIosDevice() {
+      const ua = navigator.userAgent || '';
+      const isClassicIos = /iPad|iPhone|iPod/.test(ua);
+      const isIpadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+      return isClassicIos || isIpadOs;
+    }
+
+    function isIosNonSafariBrowser() {
+      if (!isIosDevice()) return false;
+      const ua = navigator.userAgent || '';
+      return /CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|Instagram|Line\//i.test(ua);
+    }
+
+    function isStandalonePwa() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function openMessengerUrl(url, fallbackText, shareTitle) {
+      if (!url) return;
+      // On iOS Safari & iOS Home Screen PWA, triggering an anchor click reliably engages Universal Links to the Messenger app
+      if (isIosDevice()) {
+        try {
+          const link = document.createElement('a');
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          return;
+        } catch {
+          window.location.href = url;
+          return;
+        }
+      }
+      let win = null;
+      try {
+        win = window.open(url, '_blank', 'noopener,noreferrer');
+      } catch {
+        win = null;
+      }
+      if (!win) {
+        if (fallbackText && typeof navigator.share === 'function') {
+          navigator.share({ title: shareTitle || 'LaLuna Grill + Cafe', text: fallbackText }).catch(() => {
+            window.location.assign(url);
+          });
+        } else {
+          window.location.assign(url);
+        }
+      }
+    }
+
+    function updateInstallUiForPlatform() {
+      const banner = document.getElementById('mobileInstallBanner');
+      const bannerText = document.getElementById('mobileInstallBannerText');
+      const footerBtn = document.getElementById('footerInstallBtn');
+      const standalone = isStandalonePwa();
+
+      if (standalone) {
+        if (banner) banner.classList.add('hidden');
+        if (footerBtn) footerBtn.classList.add('hidden');
+        return;
+      }
+      if (isIosDevice() && bannerText) {
+        bannerText.innerHTML = isIosNonSafariBrowser()
+          ? '🍎 Open in <strong class="text-white font-extrabold">Safari</strong> to install <strong class="text-luna-orangeLight font-extrabold">LaLuna</strong> on iPhone'
+          : '🍎 Add <strong class="text-white font-extrabold">LaLuna Cafe</strong> to your <strong class="text-luna-orangeLight font-extrabold">iPhone Home Screen</strong>';
+      }
+    }
+
+    async function copyAppUrlForSafari() {
+      const ok = await copyTextReliable(window.location.href);
+      showToast(ok ? 'Link copied! Paste in Safari to install.' : 'Copy the address bar link and open in Safari.');
     }
 
     // PWA Registration, Auto-Update Check & Install Prompt
@@ -863,7 +1002,13 @@
       document.getElementById('androidInstallBox').classList.remove('hidden');
     });
     function openInstallModal() {
+      const ios = isIosDevice();
+      const nonSafariIos = isIosNonSafariBrowser();
       document.getElementById('androidInstallBox').classList.toggle('hidden', !deferredPrompt);
+      const safariAlert = document.getElementById('iosOpenInSafariAlert');
+      const androidSteps = document.getElementById('androidInstallSteps');
+      if (safariAlert) safariAlert.classList.toggle('hidden', !nonSafariIos);
+      if (androidSteps) androidSteps.classList.toggle('hidden', ios);
       openModal('installModal');
     }
     async function triggerNativeInstall() {
@@ -1314,8 +1459,7 @@
         completedId ? `🪪 Completed Card ID: ${completedId}` : ''
       ].filter(Boolean).join('\n');
       const url = `https://m.me/${FB_PAGE_USERNAME}?text=${encodeURIComponent(msg)}`;
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win) window.location.href = url;
+      openMessengerUrl(url, msg, 'LaLuna Loyalty Re-Enrollment');
     }
 
     function renderLiveStampeeSummary() {
@@ -2445,6 +2589,11 @@ ${totalSummaryLine}
         state.lastOrderText = orderMessage;
         state.lastMessengerUrl = `https://m.me/${FB_PAGE_USERNAME}?text=${encodeURIComponent(orderMessage)}`;
 
+        const messengerAnchor = document.getElementById('openMessengerAnchor');
+        if (messengerAnchor) {
+          messengerAnchor.href = state.lastMessengerUrl;
+        }
+
         const shareBtn = document.getElementById('shareMessengerDirectBtn');
         if (shareBtn) {
           shareBtn.classList.toggle('hidden', typeof navigator.share !== 'function');
@@ -2461,16 +2610,8 @@ ${totalSummaryLine}
         closeModal('cartModal');
         openModal('successModal');
 
-        // Launch https://m.me/laluna.cmg?text=<entire order details> immediately on tap
-        let popupOpened = null;
-        try {
-          popupOpened = window.open(state.lastMessengerUrl, '_blank', 'noopener,noreferrer');
-        } catch {
-          popupOpened = null;
-        }
-        if (!popupOpened) {
-          window.location.assign(state.lastMessengerUrl);
-        }
+        // Launch https://m.me/laluna.cmg?text=<entire order details> immediately on tap (iOS Universal Link & Android compatible)
+        openMessengerUrl(state.lastMessengerUrl, state.lastOrderText, `LaLuna Order ${ref}`);
         showToast(`Order ${ref} pre-filled in m.me/laluna.cmg!`);
       } finally {
         isSubmittingWebOrder = false;
@@ -2888,12 +3029,7 @@ ${totalSummaryLine}
       const ord = state.orders[idx];
       if (!ord) return;
       const url = `https://m.me/${FB_PAGE_USERNAME}?text=${encodeURIComponent(ord.slip)}`;
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win && typeof navigator.share === 'function') {
-        navigator.share({ title: `LaLuna Order ${ord.ref}`, text: ord.slip }).catch(() => {});
-      } else if (!win) {
-        showToast('Pop-up blocked — please allow pop-ups to open Messenger.');
-      }
+      openMessengerUrl(url, ord.slip, `LaLuna Order ${ord.ref}`);
     }
 
     async function shareOrderToMessenger() {
@@ -2926,20 +3062,46 @@ ${totalSummaryLine}
       }
     }
 
-    function reopenMessenger() {
-      if (!state.lastMessengerUrl) return;
-      const win = window.open(state.lastMessengerUrl, '_blank', 'noopener,noreferrer');
-      if (!win) {
-        if (typeof navigator.share === 'function') {
-          shareOrderToMessenger();
-        } else {
-          window.location.href = state.lastMessengerUrl;
-        }
-      }
+    function handleMessengerAnchorClick(e) {
+      if (!state.lastMessengerUrl) return true;
+      const anchor = document.getElementById('openMessengerAnchor');
+      if (anchor) anchor.href = state.lastMessengerUrl;
+      // On iOS, allow native <a> navigation so Universal Links open the Messenger app directly
+      if (isIosDevice()) return true;
+      e.preventDefault();
+      reopenMessenger();
+      return false;
     }
 
-    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
-    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function reopenMessenger() {
+      if (!state.lastMessengerUrl) return;
+      openMessengerUrl(state.lastMessengerUrl, state.lastOrderText, 'LaLuna Grill + Cafe Order');
+    }
+
+    const MODAL_IDS = [
+      'profileModal', 'installModal', 'itemModal', 'cartModal',
+      'loyaltyModal', 'reEnrollModal', 'historyModal', 'deleteOrderModal',
+      'successModal', 'mapPickerModal'
+    ];
+
+    function syncBodyScrollLock() {
+      const anyOpen = MODAL_IDS.some((mId) => {
+        const el = document.getElementById(mId);
+        return el && !el.classList.contains('hidden');
+      });
+      document.body.classList.toggle('modal-open', anyOpen);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+      syncBodyScrollLock();
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+      syncBodyScrollLock();
+    }
     function openCart() { clearCheckoutError(); updateCartUI(); openModal('cartModal'); }
 
     function updateOpenStatusBadge() {
@@ -2971,6 +3133,7 @@ ${totalSummaryLine}
         el.addEventListener('change', clearCheckoutError);
       }
     });
+    updateInstallUiForPlatform();
     updateOpenStatusBadge();
     setInterval(updateOpenStatusBadge, 30000);
     syncProfileUI();

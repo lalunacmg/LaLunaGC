@@ -1,9 +1,12 @@
-const CACHE_NAME = 'laluna-cafe-v24';
+const CACHE_NAME = 'laluna-cafe-v25';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './assets/laluna_logo_horizontal.png'
+  './assets/laluna_logo_horizontal.png',
+  './assets/apple-touch-icon.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
