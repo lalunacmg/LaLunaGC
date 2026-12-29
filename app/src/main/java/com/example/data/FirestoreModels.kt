@@ -14,14 +14,30 @@ data class UserProfile(
     val name: String = "",
     val email: String = "",
     val phone: String = "",
+    val birthday: String = "",
+    val defaultDeliveryAddress: String = "",
+    val deliveryNotes: String = "",
+    val preferredOrderMode: String = "",
+    val preferredSeatingArea: String = "",
+    val preferredPaymentMethod: String = "",
     val loyaltyMemberId: String = "",
     val loyaltyName: String = "",
     val loyaltyPhone: String = "",
+    val loyaltyEmail: String = "",
     val loyaltyCardUrl: String = "",
+    val loyaltyCardUniqueId: String = "",
     val loyaltyActive: Boolean = false,
+    val loyaltyStatus: String = "not_enrolled",
+    val loyaltyTier: String = "EMBER MEMBER",
+    val loyaltyStamps: Long = 0L,
+    val loyaltyMaxStamps: Long = 8L,
     val loyaltyPoints: Long = 0L,
     val totalPointsEarned: Long = 0L,
+    val completedCardsCount: Long = 0L,
     val freeDrinksRedeemed: Long = 0L,
+    val totalOrdersCount: Long = 0L,
+    val lifetimeSpend: Long = 0L,
+    val loyaltyEnrolledAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -36,11 +52,41 @@ data class UserProfile(
 
     val loyaltyTierLabel: String
         get() = when {
-            totalPointsEarned >= 50L -> "LALUNA VIP"
-            totalPointsEarned >= 20L -> "GOLDEN MOON"
+            completedCardsCount >= 3L || totalPointsEarned >= 50L || lifetimeSpend >= 10000L -> "LALUNA VIP"
+            completedCardsCount >= 1L || totalPointsEarned >= 20L || lifetimeSpend >= 3000L -> "GOLDEN MOON"
+            loyaltyTier.isNotBlank() -> loyaltyTier
             else -> "EMBER MEMBER"
         }
+
+    fun resolvedOrderMode(): OrderMode? =
+        OrderMode.entries.firstOrNull { it.wireValue == preferredOrderMode }
+
+    fun resolvedSeatingArea(): SeatingArea? =
+        SeatingArea.entries.firstOrNull { it.label == preferredSeatingArea }
+
+    fun resolvedPaymentMethod(): PaymentMethod? =
+        PaymentMethod.entries.firstOrNull { it.label == preferredPaymentMethod }
 }
+
+@Keep
+@IgnoreExtraProperties
+data class LoyaltyCardRecord(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val memberId: String = "",
+    val cardUniqueId: String = "",
+    val cardUrl: String = "",
+    val customerName: String = "",
+    val customerPhone: String = "",
+    val customerEmail: String = "",
+    val stampsEarned: Long = 0L,
+    val maxStamps: Long = 8L,
+    val status: String = "active",
+    val rewardDescription: String = "8th Drink FREE",
+    val enrolledAt: Timestamp? = null,
+    val completedAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
 
 enum class OrderStatus(
     val wireValue: String,
@@ -130,7 +176,11 @@ data class CafeOrder(
     val orderMode: String = "delivery",
     val customerName: String = "",
     val customerPhone: String = "",
+    val customerEmail: String = "",
     val memberId: String = "",
+    val loyaltyCardUniqueId: String = "",
+    val seatingArea: String = "",
+    val deliveryAddress: String = "",
     val modeDetails: String = "",
     val itemsSummary: String = "",
     val itemCount: Long = 0L,

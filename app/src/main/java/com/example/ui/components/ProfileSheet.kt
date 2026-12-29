@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Login
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,13 +60,17 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.onGoogleSignInClicked
-import com.example.data.MenuCatalog
+import com.example.data.LoyaltyCardRecord
+import com.example.data.PaymentMethod
+import com.example.data.SeatingArea
+import com.example.data.StampeeLiveCard
 import com.example.data.UserProfile
 import com.example.ui.theme.LunaBorder
 import com.example.ui.theme.LunaCard
@@ -85,8 +93,21 @@ fun ProfileSheet(
     displayName: String,
     email: String,
     profile: UserProfile?,
+    loyaltyCards: List<LoyaltyCardRecord>,
+    liveCard: StampeeLiveCard?,
+    ordersCount: Int,
+    lifetimeSpend: Long,
     isSaving: Boolean,
-    onSaveContact: (name: String, phone: String) -> Unit,
+    onSaveProfileDetails: (
+        name: String,
+        phone: String,
+        email: String,
+        birthday: String,
+        defaultDeliveryAddress: String,
+        deliveryNotes: String,
+        preferredSeatingArea: SeatingArea,
+        preferredPaymentMethod: PaymentMethod
+    ) -> Unit,
     onOpenRewards: () -> Unit,
     onSignInSuccess: () -> Unit,
     onSignOut: () -> Unit,
@@ -100,13 +121,50 @@ fun ProfileSheet(
     var nameInput by remember(profile?.name, displayName) {
         mutableStateOf(profile?.name?.ifBlank { displayName } ?: displayName)
     }
-    var phoneInput by remember(profile?.phone) {
-        mutableStateOf(profile?.phone.orEmpty())
+    var phoneInput by remember(profile?.phone, profile?.loyaltyPhone) {
+        mutableStateOf(profile?.phone?.ifBlank { profile.loyaltyPhone }.orEmpty())
+    }
+    var emailInput by remember(profile?.email, profile?.loyaltyEmail, email) {
+        mutableStateOf(profile?.email?.ifBlank { profile.loyaltyEmail }?.ifBlank { email } ?: email)
+    }
+    var birthdayInput by remember(profile?.birthday) {
+        mutableStateOf(profile?.birthday.orEmpty())
+    }
+    var addressInput by remember(profile?.defaultDeliveryAddress) {
+        mutableStateOf(profile?.defaultDeliveryAddress.orEmpty())
+    }
+    var notesInput by remember(profile?.deliveryNotes) {
+        mutableStateOf(profile?.deliveryNotes.orEmpty())
+    }
+    var selectedSeating by remember(profile?.preferredSeatingArea) {
+        mutableStateOf(profile?.resolvedSeatingArea() ?: SeatingArea.INDOOR)
+    }
+    var selectedPayment by remember(profile?.preferredPaymentMethod) {
+        mutableStateOf(profile?.resolvedPaymentMethod() ?: PaymentMethod.CASH)
     }
     var isSigningIn by remember { mutableStateOf(false) }
     var signInError by remember { mutableStateOf<String?>(null) }
 
     val initial = nameInput.trim().firstOrNull()?.uppercase() ?: if (isSignedIn) "L" else "G"
+    val linkedMemberId = profile?.takeIf { it.loyaltyMemberId.isNotBlank() }?.loyaltyMemberId
+    val liveStamps = liveCard?.stamps ?: profile?.loyaltyStamps?.toInt() ?: 0
+    val liveMaxStamps = liveCard?.totalStamps ?: profile?.loyaltyMaxStamps?.toInt()?.coerceAtLeast(1) ?: 8
+    val completedCardsTotal = maxOf(
+        profile?.completedCardsCount?.toInt() ?: 0,
+        loyaltyCards.count { it.status in setOf("completed", "archived", "redeemed") }
+    )
+    val totalOrdersDisplay = maxOf(profile?.totalOrdersCount?.toInt() ?: 0, ordersCount)
+    val totalSpendDisplay = maxOf(profile?.lifetimeSpend ?: 0L, lifetimeSpend)
+    val tierLabel = profile?.loyaltyTierLabel ?: "EMBER MEMBER"
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = LunaOrange,
+        unfocusedBorderColor = LunaBorder,
+        focusedContainerColor = LunaSurfaceDark,
+        unfocusedContainerColor = LunaSurfaceDark,
+        focusedTextColor = LunaTextPrimary,
+        unfocusedTextColor = LunaTextPrimary
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -129,12 +187,12 @@ fun ProfileSheet(
             ) {
                 Column {
                     Text(
-                        text = if (isSignedIn) "LALUNA ACCOUNT" else "GUEST ACCESS",
+                        text = if (isSignedIn) "CLOUD DATABASE PROFILE" else "CUSTOMER PROFILE",
                         style = MaterialTheme.typography.labelSmall,
                         color = LunaOrangeLight
                     )
                     Text(
-                        text = if (isSignedIn) "My Account" else "Guest Profile",
+                        text = if (isSignedIn) "Customer & Loyalty Record" else "Customer & Loyalty Info",
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White
                     )
@@ -171,132 +229,255 @@ fun ProfileSheet(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Profile Summary Card
+                // Customer Identity & Database Sync Card
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = LunaSurfaceDark,
                     border = BorderStroke(1.dp, LunaBorder)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(LunaOrange.copy(alpha = 0.2f))
-                                .border(1.5.dp, LunaOrange, CircleShape),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = initial,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = LunaOrangeLight,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(LunaOrange.copy(alpha = 0.2f))
+                                    .border(1.5.dp, LunaOrange, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = initial,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = LunaOrangeLight,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = nameInput.ifBlank { if (isSignedIn) "LaLuna Member" else "Guest Customer" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = LunaGold.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, LunaGold.copy(alpha = 0.45f))
+                                    ) {
+                                        Text(
+                                            text = tierLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = LunaGoldLight,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = emailInput.ifBlank { "No email saved yet" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LunaTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = phoneInput.ifBlank { "No mobile linked yet" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LunaEmerald,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = nameInput.ifBlank { if (isSignedIn) "LaLuna Member" else "Guest Customer" },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSignedIn) LunaEmerald.copy(alpha = 0.12f) else LunaCardElevated,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSignedIn) LunaEmerald.copy(alpha = 0.35f) else LunaBorder
                             )
-                            Text(
-                                text = if (isSignedIn && email.isNotBlank()) {
-                                    email
-                                } else {
-                                    "Saved on this device • No sign-in required"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LunaTextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = profile?.phone?.ifBlank { "No mobile linked yet" } ?: "No mobile linked yet",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LunaEmerald,
-                                fontWeight = FontWeight.Bold
-                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isSignedIn) Icons.Filled.CloudDone else Icons.Filled.Smartphone,
+                                    contentDescription = null,
+                                    tint = if (isSignedIn) LunaEmerald else LunaGoldLight,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (isSignedIn) {
+                                        "Synced to Cloud Firestore Database (Profile, Loyalty & Orders)"
+                                    } else {
+                                        "Saved locally on device • Sign in with Google for Cloud Sync"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSignedIn) LunaEmerald else LunaTextSecondary
+                                )
+                            }
                         }
                     }
                 }
 
-                // Stampee Loyalty Card Status Strip (Progress synced live via stampee.co/issued-cards)
-                val linkedMemberId = profile?.takeIf { it.loyaltyActive && it.loyaltyMemberId.isNotBlank() }?.loyaltyMemberId
+                // Loyalty Program & Order Database Metrics Card
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = LunaSurfaceDark,
                     border = BorderStroke(
                         1.dp,
                         if (linkedMemberId != null) LunaEmerald.copy(alpha = 0.45f) else LunaGold.copy(alpha = 0.4f)
                     )
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "LALUNA × STAMPEE LOYALTY DATABASE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = LunaTextSecondary
+                                )
+                                Text(
+                                    text = if (linkedMemberId != null) {
+                                        "Member $linkedMemberId • ${profile?.loyaltyStatus?.uppercase() ?: "ACTIVE"}"
+                                    } else {
+                                        "Not enrolled yet — enroll in Rewards tab"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (linkedMemberId != null) LunaEmerald else LunaGoldLight
+                                )
+                            }
                             Text(
-                                text = "STAMPEE LOYALTY CARD",
+                                text = "$liveStamps/$liveMaxStamps",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Black,
+                                color = LunaOrangeLight
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ProfileStatTile(
+                                label = "STAMPS",
+                                value = "$liveStamps/$liveMaxStamps",
+                                accent = LunaOrangeLight,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ProfileStatTile(
+                                label = "CARDS DONE",
+                                value = "$completedCardsTotal",
+                                accent = LunaGoldLight,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ProfileStatTile(
+                                label = "ORDERS",
+                                value = "$totalOrdersDisplay",
+                                accent = LunaEmerald,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ProfileStatTile(
+                                label = "SPEND",
+                                value = "₱$totalSpendDisplay",
+                                accent = Color.White,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        if (loyaltyCards.isNotEmpty()) {
+                            HorizontalDivider(color = LunaBorder)
+                            Text(
+                                text = "SAVED LOYALTY CARDS (${loyaltyCards.size})",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = LunaTextSecondary
                             )
-                            Text(
-                                text = if (linkedMemberId != null) {
-                                    "Linked • $linkedMemberId"
-                                } else {
-                                    "View live card on stampee.co"
-                                },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (linkedMemberId != null) LunaEmerald else LunaGoldLight
-                            )
+                            loyaltyCards.take(3).forEach { card ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${card.memberId.ifBlank { "LL" }} • ${card.cardUniqueId.take(12)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LunaTextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "${card.stampsEarned}/${card.maxStamps} • ${card.status.uppercase()}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when (card.status) {
+                                            "active" -> LunaEmerald
+                                            "completed" -> LunaGoldLight
+                                            else -> LunaTextSecondary
+                                        }
+                                    )
+                                }
+                            }
                         }
-                        Text(
-                            text = "STAFF-STAMPED",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = LunaOrangeLight
-                        )
                     }
                 }
 
-                // Editable Name & Mobile Number (saved locally in Guest mode or to Firestore when signed in)
+                Text(
+                    text = "CUSTOMER DETAILS (AUTO-FILLS CHECKOUT & LOYALTY)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = LunaTextSecondary
+                )
+
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { if (it.length <= 80) nameInput = it },
-                    label = { Text("Full Name") },
+                    label = { Text("Full Name *") },
                     placeholder = { Text("Juan Dela Cruz", color = LunaTextSecondary.copy(alpha = 0.5f)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("profile_name_input"),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = LunaOrange,
-                        unfocusedBorderColor = LunaBorder,
-                        focusedContainerColor = LunaSurfaceDark,
-                        unfocusedContainerColor = LunaSurfaceDark,
-                        focusedTextColor = LunaTextPrimary,
-                        unfocusedTextColor = LunaTextPrimary
-                    )
+                    colors = fieldColors
                 )
+
                 OutlinedTextField(
                     value = phoneInput,
                     onValueChange = { if (it.length <= 30) phoneInput = it },
-                    label = { Text("Mobile Number") },
+                    label = { Text("Mobile Number *") },
                     placeholder = { Text("0917 123 4567", color = LunaTextSecondary.copy(alpha = 0.5f)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -304,22 +485,181 @@ fun ProfileSheet(
                         .fillMaxWidth()
                         .testTag("profile_phone_input"),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = LunaOrange,
-                        unfocusedBorderColor = LunaBorder,
-                        focusedContainerColor = LunaSurfaceDark,
-                        unfocusedContainerColor = LunaSurfaceDark,
-                        focusedTextColor = LunaTextPrimary,
-                        unfocusedTextColor = LunaTextPrimary
-                    )
+                    colors = fieldColors
                 )
 
+                OutlinedTextField(
+                    value = emailInput,
+                    onValueChange = { if (it.length <= 120) emailInput = it },
+                    label = { Text("Email Address (Loyalty Receipts)") },
+                    placeholder = { Text("juan@example.com", color = LunaTextSecondary.copy(alpha = 0.5f)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_email_input"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors
+                )
+
+                OutlinedTextField(
+                    value = birthdayInput,
+                    onValueChange = { if (it.length <= 20) birthdayInput = it },
+                    label = { Text("Birthday (Optional, e.g. 1996-05-14)") },
+                    placeholder = { Text("YYYY-MM-DD", color = LunaTextSecondary.copy(alpha = 0.5f)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_birthday_input"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors
+                )
+
+                OutlinedTextField(
+                    value = addressInput,
+                    onValueChange = { if (it.length <= 300) addressInput = it },
+                    label = { Text("Default Delivery Address (Catarman)") },
+                    placeholder = { Text("Brgy. Tangaro–Compol, Landmark...", color = LunaTextSecondary.copy(alpha = 0.5f)) },
+                    maxLines = 2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_address_input"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors
+                )
+
+                OutlinedTextField(
+                    value = notesInput,
+                    onValueChange = { if (it.length <= 200) notesInput = it },
+                    label = { Text("Default Rider / Order Notes") },
+                    placeholder = { Text("Near blue gate, call on arrival...", color = LunaTextSecondary.copy(alpha = 0.5f)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_notes_input"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors
+                )
+
+                // Preferred Seating Area (aligned 2-button row)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "PREFERRED SEATING AREA",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = LunaTextSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SeatingArea.entries.forEach { area ->
+                            val isSelected = selectedSeating == area
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { selectedSeating = area }
+                                    .testTag("profile_seating_${area.name.lowercase()}"),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) LunaOrange.copy(alpha = 0.16f) else LunaSurfaceDark,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) LunaOrange else LunaBorder
+                                )
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text(
+                                        text = area.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        color = if (isSelected) LunaOrangeLight else LunaTextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Preferred Payment Method (aligned equal full-width cards)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "PREFERRED PAYMENT METHOD",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = LunaTextSecondary
+                    )
+                    PaymentMethod.entries.forEach { method ->
+                        val isSelected = selectedPayment == method
+                        val subtitle = when (method) {
+                            PaymentMethod.CASH -> "Cash on delivery, counter, or table"
+                            PaymentMethod.GCASH_QRPH -> "Instant QRPh / GCash transfer"
+                            PaymentMethod.CREDIT_DEBIT_CARD -> "Tap card on terminal (no card details needed)"
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { selectedPayment = method }
+                                .testTag("profile_payment_${method.name.lowercase()}"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) LunaOrange.copy(alpha = 0.16f) else LunaSurfaceDark,
+                            border = BorderStroke(1.dp, if (isSelected) LunaOrange else LunaBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = method.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isSelected) LunaOrangeLight else Color.White
+                                    )
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LunaTextSecondary
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = LunaOrangeLight,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Button(
-                    onClick = { onSaveContact(nameInput, phoneInput) },
+                    onClick = {
+                        onSaveProfileDetails(
+                            nameInput,
+                            phoneInput,
+                            emailInput,
+                            birthdayInput,
+                            addressInput,
+                            notesInput,
+                            selectedSeating,
+                            selectedPayment
+                        )
+                    },
                     enabled = !isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(50.dp)
                         .testTag("save_profile_button"),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -334,7 +674,7 @@ fun ProfileSheet(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("Save Contact Details", style = MaterialTheme.typography.labelLarge)
+                        Text("Save Customer & Loyalty Details", style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -368,19 +708,19 @@ fun ProfileSheet(
                 if (!isSignedIn) {
                     Text(
                         text = buildAnnotatedString {
-                            append("Optional: Sign in with ")
+                            append("Sign in with ")
                             withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
                                 append("GOOGLE")
                             }
-                            append(" to ")
+                            append(" to back up your ")
                             withStyle(SpanStyle(color = LunaEmerald, fontWeight = FontWeight.ExtraBold)) {
-                                append("SYNC LOYALTY POINTS")
+                                append("CUSTOMER DATABASE, LOYALTY CARDS")
                             }
                             append(" and ")
                             withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
                                 append("ORDER HISTORY")
                             }
-                            append(" in Firestore across devices.")
+                            append(" in Cloud Firestore across devices.")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = LunaTextSecondary
@@ -478,6 +818,43 @@ fun ProfileSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStatTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = LunaCard,
+        border = BorderStroke(1.dp, LunaBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Black,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = LunaTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

@@ -68,9 +68,8 @@ enum class PaymentMethod(val label: String) {
 }
 
 enum class SeatingArea(val label: String) {
-    ANY("Any Available"),
-    INDOOR("Indoor Cafe (AC)"),
-    AL_FRESCO("Al Fresco / Grill Area")
+    INDOOR("Cafe Indoor (No AC)"),
+    AL_FRESCO("Al Fresco")
 }
 
 object MenuCatalog {

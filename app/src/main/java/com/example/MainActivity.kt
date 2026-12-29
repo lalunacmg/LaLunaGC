@@ -201,8 +201,16 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val ordersState by viewModel.ordersState.collectAsStateWithLifecycle()
+    val loyaltyCardsState by viewModel.loyaltyCardsState.collectAsStateWithLifecycle()
     val completedLoyaltyCards by viewModel.completedLoyaltyCards.collectAsStateWithLifecycle()
     val profile = (profileState as? UiState.Success)?.data
+    val loyaltyCards = (loyaltyCardsState as? UiState.Success)?.data.orEmpty()
+    val allOrders = (ordersState as? UiState.Success)?.data.orEmpty()
+    val totalCompletedCardsCount = maxOf(
+        completedLoyaltyCards.size,
+        profile?.completedCardsCount?.toInt() ?: 0,
+        loyaltyCards.count { it.status in setOf("completed", "archived", "redeemed") }
+    )
 
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.MENU) }
     var activeItemModal by remember { mutableStateOf<MenuItem?>(null) }
@@ -541,8 +549,10 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
                                         syncError = uiState.stampeeSyncError,
                                         defaultName = uiState.customerName,
                                         defaultPhone = uiState.customerPhone,
-                                        defaultEmail = user?.email.orEmpty(),
-                                        completedCardsCount = completedLoyaltyCards.size,
+                                        defaultEmail = profile?.loyaltyEmail?.ifBlank { profile.email }
+                                            ?.ifBlank { user?.email.orEmpty() }
+                                            ?: user?.email.orEmpty(),
+                                        completedCardsCount = totalCompletedCardsCount,
                                         reEnrollNotice = uiState.reEnrollNotice,
                                         lastCompletedCardUrl = uiState.lastCompletedCardUrl,
                                         lastCompletedCardId = uiState.lastCompletedCardId,
@@ -795,9 +805,22 @@ private fun LaLunaAppShell(user: FirebaseUser?) {
             displayName = user?.displayName ?: profile?.name.orEmpty(),
             email = user?.email.orEmpty(),
             profile = profile,
+            loyaltyCards = loyaltyCards,
+            liveCard = uiState.stampeeLiveCard,
+            ordersCount = allOrders.size,
+            lifetimeSpend = allOrders.sumOf { it.total },
             isSaving = uiState.isSavingProfile,
-            onSaveContact = { name, phone ->
-                viewModel.saveProfileContact(name, phone) {
+            onSaveProfileDetails = { name, phone, emailInput, birthday, address, notes, seating, payment ->
+                viewModel.saveProfileDetails(
+                    name = name,
+                    phone = phone,
+                    email = emailInput,
+                    birthday = birthday,
+                    defaultDeliveryAddress = address,
+                    deliveryNotes = notes,
+                    preferredSeatingArea = seating,
+                    preferredPaymentMethod = payment
+                ) {
                     showProfileSheet = false
                 }
             },

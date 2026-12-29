@@ -656,31 +656,28 @@ fun CartCheckoutSheet(
                                                 Surface(
                                                     modifier = Modifier
                                                         .weight(1f)
-                                                        .height(44.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .clickable { onDineSeatingChange(area) },
-                                                    shape = RoundedCornerShape(10.dp),
+                                                        .height(48.dp)
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .clickable { onDineSeatingChange(area) }
+                                                        .testTag("seating_${area.name.lowercase()}"),
+                                                    shape = RoundedCornerShape(12.dp),
                                                     color = if (selected) LunaOrange.copy(alpha = 0.16f) else LunaCard,
                                                     border = BorderStroke(
-                                                        1.dp,
+                                                        if (selected) 1.5.dp else 1.dp,
                                                         if (selected) LunaOrange else LunaBorder
                                                     )
                                                 ) {
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .padding(horizontal = 6.dp),
+                                                            .padding(horizontal = 8.dp),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Text(
-                                                            text = when (area) {
-                                                                SeatingArea.ANY -> "Any"
-                                                                SeatingArea.INDOOR -> "Indoor AC"
-                                                                SeatingArea.AL_FRESCO -> "Al Fresco"
-                                                            },
+                                                            text = area.label,
                                                             style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = if (selected) Color.White else LunaTextSecondary,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = if (selected) LunaOrangeLight else LunaTextSecondary,
                                                             textAlign = TextAlign.Center,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis

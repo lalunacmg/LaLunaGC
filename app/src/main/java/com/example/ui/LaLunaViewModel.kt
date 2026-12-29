@@ -9,6 +9,7 @@ import com.example.data.CartItem
 import com.example.data.CompletedLoyaltyCard
 import com.example.data.LaLunaRepository
 import com.example.data.LocalGuestStore
+import com.example.data.LoyaltyCardRecord
 import com.example.data.MenuCatalog
 import com.example.data.MenuItem
 import com.example.data.OrderMode
@@ -63,7 +64,7 @@ data class LaLunaUiState(
     val dineDate: String = defaultTodayDate(),
     val dineTime: String = "18:30",
     val dinePax: Int = 2,
-    val dineSeating: SeatingArea = SeatingArea.ANY,
+    val dineSeating: SeatingArea = SeatingArea.INDOOR,
     val pickupTime: String = defaultPickupTime(),
     val deliveryAddress: String = "",
     val pinnedLatitude: Double? = null,
@@ -131,6 +132,8 @@ class LaLunaViewModel(
 ) : ViewModel() {
 
     private var lastFetchedCardId: String? = null
+    private var lastSyncedStampKey: String? = null
+    private var hasAppliedProfilePrefs = false
     private val staffSimulationJobs = mutableMapOf<String, Pair<OrderStatus, Job>>()
 
     private val _uiState = MutableStateFlow(
@@ -139,6 +142,33 @@ class LaLunaViewModel(
     val uiState: StateFlow<LaLunaUiState> = _uiState.asStateFlow()
 
     val completedLoyaltyCards: StateFlow<List<CompletedLoyaltyCard>> = guestStore.completedCardsFlow
+
+    val loyaltyCardsState: StateFlow<UiState<List<LoyaltyCardRecord>>> = if (currentUserId != null) {
+        repository.observeLoyaltyCards(currentUserId)
+            .map<List<LoyaltyCardRecord>, UiState<List<LoyaltyCardRecord>>> { UiState.Success(it) }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                val rootError = firestoreError ?: error
+                Log.w(TAG, "Error observing loyalty cards", rootError)
+                emit(UiState.Error(rootError.message ?: "Unable to load loyalty cards"))
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = UiState.Loading
+            )
+    } else {
+        guestStore.loyaltyCardsFlow
+            .map<List<LoyaltyCardRecord>, UiState<List<LoyaltyCardRecord>>> { UiState.Success(it) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialValue = UiState.Success(guestStore.loyaltyCardsFlow.value)
+            )
+    }
 
     val profileState: StateFlow<UiState<UserProfile?>> = if (currentUserId != null) {
         repository.observeProfile(currentUserId)
@@ -343,7 +373,35 @@ class LaLunaViewModel(
             } else {
                 state.customerPhone
             }
-            state.copy(customerName = updatedName, customerPhone = updatedPhone)
+            val updatedAddress = if (state.deliveryAddress.isBlank() && profile.defaultDeliveryAddress.isNotBlank()) {
+                profile.defaultDeliveryAddress
+            } else {
+                state.deliveryAddress
+            }
+            val updatedNotes = if (state.deliveryNotes.isBlank() && profile.deliveryNotes.isNotBlank()) {
+                profile.deliveryNotes
+            } else {
+                state.deliveryNotes
+            }
+            val updatedSeating = if (!hasAppliedProfilePrefs) {
+                profile.resolvedSeatingArea() ?: state.dineSeating
+            } else {
+                state.dineSeating
+            }
+            val updatedPayment = if (!hasAppliedProfilePrefs) {
+                profile.resolvedPaymentMethod() ?: state.paymentMethod
+            } else {
+                state.paymentMethod
+            }
+            hasAppliedProfilePrefs = true
+            state.copy(
+                customerName = updatedName,
+                customerPhone = updatedPhone,
+                deliveryAddress = updatedAddress,
+                deliveryNotes = updatedNotes,
+                dineSeating = updatedSeating,
+                paymentMethod = updatedPayment
+            )
         }
         val uniqueId = MenuCatalog.extractStampeeCardUniqueId(profile.loyaltyCardUrl)
         if (uniqueId != null && uniqueId != lastFetchedCardId) {
@@ -485,6 +543,23 @@ class LaLunaViewModel(
                     }
                 )
             }
+            result.getOrNull()?.let { live ->
+                val syncKey = "${live.uniqueId}:${live.stamps}/${live.totalStamps}:${live.isCompleted}"
+                val currentProfile = (profileState.value as? UiState.Success)?.data
+                val needsDbSync = syncKey != lastSyncedStampKey ||
+                    currentProfile?.loyaltyStamps?.toInt() != live.stamps ||
+                    currentProfile.loyaltyCardUniqueId != live.uniqueId
+                if (needsDbSync) {
+                    lastSyncedStampKey = syncKey
+                    if (currentUserId != null) {
+                        withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                            repository.syncLiveLoyaltyStamps(live, currentProfile)
+                        }
+                    } else {
+                        guestStore.syncLiveLoyaltyStamps(live)
+                    }
+                }
+            }
         }
     }
 
@@ -618,18 +693,53 @@ class LaLunaViewModel(
                         val issuedDifferentCard = previousUniqueId.isBlank() || issued.uniqueId != previousUniqueId
                         if (issuedDifferentCard) {
                             if (previousUniqueId.isNotBlank()) {
+                                val prevStamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
                                 guestStore.recordCompletedLoyaltyCard(
                                     uniqueId = previousUniqueId,
                                     cardUrl = archivedUrl,
-                                    stamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
+                                    stamps = prevStamps
                                 )
+                                if (currentUserId != null) {
+                                    val curProfile = (profileState.value as? UiState.Success)?.data
+                                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                                        repository.upsertLoyaltyCardRecord(
+                                            memberId = curProfile?.loyaltyMemberId.orEmpty(),
+                                            cardUniqueId = previousUniqueId,
+                                            cardUrl = archivedUrl,
+                                            customerName = cleanName,
+                                            customerPhone = cleanPhone,
+                                            customerEmail = cleanEmail,
+                                            stampsEarned = prevStamps,
+                                            maxStamps = previousCard?.totalStamps ?: 8,
+                                            status = "archived"
+                                        )
+                                    }
+                                }
                             }
                             val saveResult = if (currentUserId != null) {
                                 withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
-                                    repository.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                                    repository.saveLoyaltyCard(
+                                        name = cleanName,
+                                        phone = cleanPhone,
+                                        cardUrl = issued.cardUrl,
+                                        email = cleanEmail,
+                                        stamps = 0,
+                                        maxStamps = 8,
+                                        status = "re_enrolled",
+                                        incrementCompletedCards = previousUniqueId.isNotBlank()
+                                    )
                                 } ?: Result.success("SYNCED")
                             } else {
-                                guestStore.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                                guestStore.saveLoyaltyCard(
+                                    name = cleanName,
+                                    phone = cleanPhone,
+                                    cardUrl = issued.cardUrl,
+                                    email = cleanEmail,
+                                    stamps = 0,
+                                    maxStamps = 8,
+                                    status = "re_enrolled",
+                                    incrementCompletedCards = previousUniqueId.isNotBlank()
+                                )
                             }
                             _uiState.update { state ->
                                 if (saveResult.isSuccess) {
@@ -661,11 +771,50 @@ class LaLunaViewModel(
                             // Stampee returned the same uniqueId — check if Stampee already reset stamps to 0
                             val freshCheck = StampeeService.fetchLiveCard(issued.uniqueId).getOrNull()
                             if (freshCheck != null && !freshCheck.isCompleted) {
+                                val archivedCycleId = "$previousUniqueId-cycle-${System.currentTimeMillis() / 1000L}"
+                                val prevStamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
                                 guestStore.recordCompletedLoyaltyCard(
-                                    uniqueId = "$previousUniqueId-cycle-${System.currentTimeMillis() / 1000L}",
+                                    uniqueId = archivedCycleId,
                                     cardUrl = archivedUrl,
-                                    stamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
+                                    stamps = prevStamps
                                 )
+                                if (currentUserId != null) {
+                                    val curProfile = (profileState.value as? UiState.Success)?.data
+                                    withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                                        repository.upsertLoyaltyCardRecord(
+                                            memberId = curProfile?.loyaltyMemberId.orEmpty(),
+                                            cardUniqueId = archivedCycleId,
+                                            cardUrl = archivedUrl,
+                                            customerName = cleanName,
+                                            customerPhone = cleanPhone,
+                                            customerEmail = cleanEmail,
+                                            stampsEarned = prevStamps,
+                                            maxStamps = previousCard?.totalStamps ?: 8,
+                                            status = "archived"
+                                        )
+                                        repository.saveLoyaltyCard(
+                                            name = cleanName,
+                                            phone = cleanPhone,
+                                            cardUrl = issued.cardUrl,
+                                            email = cleanEmail,
+                                            stamps = freshCheck.stamps,
+                                            maxStamps = freshCheck.totalStamps,
+                                            status = "re_enrolled",
+                                            incrementCompletedCards = true
+                                        )
+                                    }
+                                } else {
+                                    guestStore.saveLoyaltyCard(
+                                        name = cleanName,
+                                        phone = cleanPhone,
+                                        cardUrl = issued.cardUrl,
+                                        email = cleanEmail,
+                                        stamps = freshCheck.stamps,
+                                        maxStamps = freshCheck.totalStamps,
+                                        status = "re_enrolled",
+                                        incrementCompletedCards = true
+                                    )
+                                }
                                 _uiState.update { state ->
                                     state.copy(
                                         isSavingLoyalty = false,
@@ -682,19 +831,48 @@ class LaLunaViewModel(
                                 // Stampee still links this mobile number to the completed card:
                                 // archive completed card & switch cleanly into Re-Enrollment Signup mode
                                 if (previousUniqueId.isNotBlank()) {
+                                    val prevStamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
                                     guestStore.recordCompletedLoyaltyCard(
                                         uniqueId = previousUniqueId,
                                         cardUrl = archivedUrl,
-                                        stamps = previousCard?.stamps ?: MenuCatalog.POINTS_FOR_FREE_DRINK
+                                        stamps = prevStamps
                                     )
+                                    if (currentUserId != null) {
+                                        val curProfile = (profileState.value as? UiState.Success)?.data
+                                        withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                                            repository.upsertLoyaltyCardRecord(
+                                                memberId = curProfile?.loyaltyMemberId.orEmpty(),
+                                                cardUniqueId = previousUniqueId,
+                                                cardUrl = archivedUrl,
+                                                customerName = cleanName,
+                                                customerPhone = cleanPhone,
+                                                customerEmail = cleanEmail,
+                                                stampsEarned = prevStamps,
+                                                maxStamps = previousCard?.totalStamps ?: 8,
+                                                status = "archived"
+                                            )
+                                        }
+                                    }
                                 }
                                 lastFetchedCardId = null
                                 if (currentUserId != null) {
                                     withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
-                                        repository.saveLoyaltyCard(cleanName, cleanPhone, "")
+                                        repository.saveLoyaltyCard(
+                                            name = cleanName,
+                                            phone = cleanPhone,
+                                            cardUrl = "",
+                                            email = cleanEmail,
+                                            incrementCompletedCards = previousUniqueId.isNotBlank()
+                                        )
                                     }
                                 } else {
-                                    guestStore.saveLoyaltyCard(cleanName, cleanPhone, "")
+                                    guestStore.saveLoyaltyCard(
+                                        name = cleanName,
+                                        phone = cleanPhone,
+                                        cardUrl = "",
+                                        email = cleanEmail,
+                                        incrementCompletedCards = previousUniqueId.isNotBlank()
+                                    )
                                 }
                                 _uiState.update { state ->
                                     state.copy(
@@ -830,10 +1008,24 @@ class LaLunaViewModel(
         }
     }
 
-    fun saveProfileContact(name: String, phone: String, onSaved: () -> Unit) {
+    fun saveProfileDetails(
+        name: String,
+        phone: String,
+        email: String,
+        birthday: String,
+        defaultDeliveryAddress: String,
+        deliveryNotes: String,
+        preferredSeatingArea: SeatingArea,
+        preferredPaymentMethod: PaymentMethod,
+        onSaved: () -> Unit
+    ) {
         if (_uiState.value.isSavingProfile) return
         val cleanName = name.trim()
         val cleanPhone = phone.trim()
+        val cleanEmail = email.trim()
+        val cleanBirthday = birthday.trim()
+        val cleanAddress = defaultDeliveryAddress.trim()
+        val cleanNotes = deliveryNotes.trim()
         if (cleanName.isEmpty()) {
             showToast("Please enter your full name.")
             return
@@ -843,17 +1035,41 @@ class LaLunaViewModel(
             try {
                 val result = if (currentUserId != null) {
                     withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
-                        repository.updateContactInfo(cleanName, cleanPhone)
+                        repository.updateCustomerProfile(
+                            name = cleanName,
+                            phone = cleanPhone,
+                            email = cleanEmail,
+                            birthday = cleanBirthday,
+                            defaultDeliveryAddress = cleanAddress,
+                            deliveryNotes = cleanNotes,
+                            preferredOrderMode = _uiState.value.orderMode,
+                            preferredSeatingArea = preferredSeatingArea,
+                            preferredPaymentMethod = preferredPaymentMethod
+                        )
                     } ?: Result.success(Unit)
                 } else {
-                    guestStore.saveContactInfo(cleanName, cleanPhone)
+                    guestStore.saveCustomerProfile(
+                        name = cleanName,
+                        phone = cleanPhone,
+                        email = cleanEmail,
+                        birthday = cleanBirthday,
+                        defaultDeliveryAddress = cleanAddress,
+                        deliveryNotes = cleanNotes,
+                        preferredOrderMode = _uiState.value.orderMode,
+                        preferredSeatingArea = preferredSeatingArea,
+                        preferredPaymentMethod = preferredPaymentMethod
+                    )
                 }
                 _uiState.update { state ->
                     state.copy(
                         isSavingProfile = false,
                         customerName = cleanName,
                         customerPhone = cleanPhone,
-                        toastMessage = if (result.isSuccess) "Profile updated" else "Failed to save profile"
+                        deliveryAddress = cleanAddress.ifBlank { state.deliveryAddress },
+                        deliveryNotes = cleanNotes.ifBlank { state.deliveryNotes },
+                        dineSeating = preferredSeatingArea,
+                        paymentMethod = preferredPaymentMethod,
+                        toastMessage = if (result.isSuccess) "Customer details saved!" else "Failed to save customer details"
                     )
                 }
                 if (result.isSuccess) onSaved()
@@ -893,10 +1109,20 @@ class LaLunaViewModel(
                     onSuccess = { issued ->
                         val saveResult = if (currentUserId != null) {
                             withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
-                                repository.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                                repository.saveLoyaltyCard(
+                                    name = cleanName,
+                                    phone = cleanPhone,
+                                    cardUrl = issued.cardUrl,
+                                    email = cleanEmail
+                                )
                             } ?: Result.success("SYNCED")
                         } else {
-                            guestStore.saveLoyaltyCard(cleanName, cleanPhone, issued.cardUrl)
+                            guestStore.saveLoyaltyCard(
+                                name = cleanName,
+                                phone = cleanPhone,
+                                cardUrl = issued.cardUrl,
+                                email = cleanEmail
+                            )
                         }
                         _uiState.update { state ->
                             if (saveResult.isSuccess) {
@@ -974,10 +1200,20 @@ class LaLunaViewModel(
             try {
                 val result = if (currentUserId != null) {
                     withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
-                        repository.saveLoyaltyCard(cleanName, cleanPhone, cleanUrl)
+                        repository.saveLoyaltyCard(
+                            name = cleanName,
+                            phone = cleanPhone,
+                            cardUrl = cleanUrl,
+                            email = email.trim()
+                        )
                     } ?: Result.success("SYNCED")
                 } else {
-                    guestStore.saveLoyaltyCard(cleanName, cleanPhone, cleanUrl)
+                    guestStore.saveLoyaltyCard(
+                        name = cleanName,
+                        phone = cleanPhone,
+                        cardUrl = cleanUrl,
+                        email = email.trim()
+                    )
                 }
                 _uiState.update { state ->
                     if (result.isSuccess) {
@@ -1154,6 +1390,13 @@ class LaLunaViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmittingOrder = true, checkoutValidationError = null) }
             try {
+                val customerEmail = profile?.loyaltyEmail?.ifBlank { profile.email }?.takeIf { it.isNotBlank() }
+                val activeCardUniqueId = profile?.loyaltyCardUniqueId?.ifBlank {
+                    MenuCatalog.extractStampeeCardUniqueId(profile.loyaltyCardUrl).orEmpty()
+                }?.takeIf { it.isNotBlank() }
+                val orderSeating = if (state.orderMode == OrderMode.DINE_IN) state.dineSeating.label else null
+                val orderAddress = if (state.orderMode == OrderMode.DELIVERY) state.deliveryAddress.trim().takeIf { it.isNotBlank() } else null
+
                 val result = if (currentUserId != null) {
                     // Bound Firestore server-ack wait so offline/slow networks never stick the Messenger CTA;
                     // Firestore SDK still commits locally and syncs automatically once online.
@@ -1163,7 +1406,11 @@ class LaLunaViewModel(
                             orderMode = state.orderMode,
                             customerName = name,
                             customerPhone = phone,
+                            customerEmail = customerEmail,
                             memberId = activeMemberId,
+                            loyaltyCardUniqueId = activeCardUniqueId,
+                            seatingArea = orderSeating,
+                            deliveryAddress = orderAddress,
                             modeDetails = modeDetails,
                             itemsSummary = itemsCompactSummary,
                             itemCount = itemCount,
@@ -1179,7 +1426,11 @@ class LaLunaViewModel(
                         orderMode = state.orderMode,
                         customerName = name,
                         customerPhone = phone,
+                        customerEmail = customerEmail,
                         memberId = activeMemberId,
+                        loyaltyCardUniqueId = activeCardUniqueId,
+                        seatingArea = orderSeating,
+                        deliveryAddress = orderAddress,
                         modeDetails = modeDetails,
                         itemsSummary = itemsCompactSummary,
                         itemCount = itemCount,
@@ -1189,19 +1440,33 @@ class LaLunaViewModel(
                         orderSlip = orderMessage
                     )
                 }
-                // Remember customer's contact details asynchronously so it never blocks checkout
+                // Record lifetime order statistics & remember customer preferences asynchronously
                 if (currentUserId != null) {
-                    if (profile != null && profile.phone.isBlank() && phone.isNotBlank()) {
-                        viewModelScope.launch {
-                            withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
-                                repository.updateContactInfo(name, phone)
-                            }
+                    viewModelScope.launch {
+                        withTimeoutOrNull(FIRESTORE_WRITE_TIMEOUT_MS) {
+                            repository.recordOrderStats(
+                                customerName = name,
+                                customerPhone = phone,
+                                orderMode = state.orderMode,
+                                seatingArea = if (state.orderMode == OrderMode.DINE_IN) state.dineSeating else null,
+                                paymentMethod = state.paymentMethod,
+                                deliveryAddress = state.deliveryAddress,
+                                deliveryNotes = state.deliveryNotes,
+                                orderTotal = grandTotal
+                            )
                         }
                     }
                 } else {
-                    if (profile == null || profile.phone.isBlank()) {
-                        guestStore.saveContactInfo(name, phone)
-                    }
+                    guestStore.recordOrderStats(
+                        customerName = name,
+                        customerPhone = phone,
+                        orderMode = state.orderMode,
+                        seatingArea = if (state.orderMode == OrderMode.DINE_IN) state.dineSeating else null,
+                        paymentMethod = state.paymentMethod,
+                        deliveryAddress = state.deliveryAddress,
+                        deliveryNotes = state.deliveryNotes,
+                        orderTotal = grandTotal
+                    )
                 }
                 _uiState.update {
                     it.copy(

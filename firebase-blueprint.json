@@ -2,12 +2,12 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated customer profile and synced LaLuna x Stampee digital loyalty card details.",
+      "description": "Authenticated customer database record containing contact info, delivery preferences, loyalty program membership details, and lifetime order metrics.",
       "type": "object",
       "properties": {
         "userId": {
           "type": "string",
-          "description": "Firebase Auth UID of the user."
+          "description": "Firebase Auth UID of the customer."
         },
         "name": {
           "type": "string",
@@ -21,37 +21,107 @@
           "type": "string",
           "description": "Customer mobile number."
         },
+        "birthday": {
+          "type": "string",
+          "description": "Optional customer birthday (e.g., MM/DD or YYYY-MM-DD) for cafe birthday perks."
+        },
+        "defaultDeliveryAddress": {
+          "type": "string",
+          "description": "Optional saved delivery address within Catarman, Brgy. Tangaro-Compol."
+        },
+        "deliveryNotes": {
+          "type": "string",
+          "description": "Optional saved rider instructions or landmark notes."
+        },
+        "preferredOrderMode": {
+          "type": "string",
+          "enum": ["dinein", "pickup", "delivery"],
+          "description": "Optional preferred fulfillment mode."
+        },
+        "preferredSeatingArea": {
+          "type": "string",
+          "enum": ["Cafe Indoor (No AC)", "Al Fresco"],
+          "description": "Optional preferred Dine-in seating area."
+        },
+        "preferredPaymentMethod": {
+          "type": "string",
+          "enum": ["Cash", "GCash/QRPh", "Credit/Debit Card"],
+          "description": "Optional preferred payment method."
+        },
         "loyaltyMemberId": {
           "type": "string",
           "description": "Optional LaLuna x Stampee member ID (e.g., LL-1234)."
         },
         "loyaltyName": {
           "type": "string",
-          "description": "Optional registered loyalty member name."
+          "description": "Optional registered loyalty member full name."
         },
         "loyaltyPhone": {
           "type": "string",
           "description": "Optional registered loyalty mobile number."
         },
+        "loyaltyEmail": {
+          "type": "string",
+          "description": "Optional registered loyalty member email address."
+        },
         "loyaltyCardUrl": {
           "type": "string",
-          "description": "Optional personal Stampee card URL."
+          "description": "Optional personal Stampee issued card URL."
+        },
+        "loyaltyCardUniqueId": {
+          "type": "string",
+          "description": "Optional extracted Stampee card unique ID."
         },
         "loyaltyActive": {
           "type": "boolean",
-          "description": "Whether the customer has pinned their loyalty card to the dashboard."
+          "description": "Whether the customer currently has an active linked loyalty card."
+        },
+        "loyaltyStatus": {
+          "type": "string",
+          "enum": ["not_enrolled", "active", "completed", "re_enrolled"],
+          "description": "Current loyalty program enrollment status."
+        },
+        "loyaltyTier": {
+          "type": "string",
+          "enum": ["EMBER MEMBER", "GOLDEN MOON", "LALUNA VIP"],
+          "description": "Customer loyalty tier."
+        },
+        "loyaltyStamps": {
+          "type": "integer",
+          "description": "Current stamp count on the active loyalty card (0-8)."
+        },
+        "loyaltyMaxStamps": {
+          "type": "integer",
+          "description": "Required stamps to earn a free drink reward (default 8)."
         },
         "loyaltyPoints": {
           "type": "integer",
-          "description": "Current loyalty points balance towards a free drink (10 points = 1 free drink)."
+          "description": "Current loyalty points balance towards a free drink."
         },
         "totalPointsEarned": {
           "type": "integer",
-          "description": "Lifetime cumulative loyalty points earned across orders and counter stamps."
+          "description": "Lifetime cumulative loyalty points/stamps earned."
+        },
+        "completedCardsCount": {
+          "type": "integer",
+          "description": "Total number of completed 8-stamp loyalty cards archived by this customer."
         },
         "freeDrinksRedeemed": {
           "type": "integer",
           "description": "Total number of free drink rewards redeemed by this customer."
+        },
+        "totalOrdersCount": {
+          "type": "integer",
+          "description": "Cumulative count of orders placed by this customer."
+        },
+        "lifetimeSpend": {
+          "type": "integer",
+          "description": "Cumulative order spend in Philippine Pesos."
+        },
+        "loyaltyEnrolledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when customer enrolled or re-enrolled in the loyalty program (FieldValue.serverTimestamp())."
         },
         "createdAt": {
           "type": "string",
@@ -70,6 +140,86 @@
         "email",
         "phone",
         "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LoyaltyCardRecord": {
+      "title": "LoyaltyCardRecord",
+      "description": "Individual LaLuna x Stampee loyalty card record tracking enrollment details, stamps, completion, and re-enrollment history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the card owner."
+        },
+        "memberId": {
+          "type": "string",
+          "description": "LaLuna loyalty member ID (e.g., LL-1234)."
+        },
+        "cardUniqueId": {
+          "type": "string",
+          "description": "Unique Stampee card identifier."
+        },
+        "cardUrl": {
+          "type": "string",
+          "description": "Full Stampee digital card URL."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name registered on this loyalty card."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer mobile number registered on this loyalty card."
+        },
+        "customerEmail": {
+          "type": "string",
+          "description": "Optional customer email registered on this loyalty card."
+        },
+        "stampsEarned": {
+          "type": "integer",
+          "description": "Number of stamps currently earned on this card."
+        },
+        "maxStamps": {
+          "type": "integer",
+          "description": "Target stamps required to complete this card (default 8)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "redeemed", "archived"],
+          "description": "Lifecycle status of this loyalty card."
+        },
+        "rewardDescription": {
+          "type": "string",
+          "description": "Reward earned upon card completion (e.g., 7 Stamps = 8th Drink FREE)."
+        },
+        "enrolledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this card was enrolled (FieldValue.serverTimestamp())."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when this card reached full stamps (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this card record was last synced (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "memberId",
+        "cardUniqueId",
+        "cardUrl",
+        "customerName",
+        "customerPhone",
+        "stampsEarned",
+        "maxStamps",
+        "status",
+        "enrolledAt",
         "updatedAt"
       ]
     },
@@ -99,9 +249,25 @@
           "type": "string",
           "description": "Customer mobile number on the order slip."
         },
+        "customerEmail": {
+          "type": "string",
+          "description": "Optional customer email address on the order record."
+        },
         "memberId": {
           "type": "string",
           "description": "Optional attached LaLuna loyalty member ID."
+        },
+        "loyaltyCardUniqueId": {
+          "type": "string",
+          "description": "Optional attached Stampee card unique ID."
+        },
+        "seatingArea": {
+          "type": "string",
+          "description": "Optional selected Dine-in seating area (Cafe Indoor (No AC) or Al Fresco)."
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "description": "Optional structured delivery address."
         },
         "modeDetails": {
           "type": "string",
@@ -121,7 +287,7 @@
         },
         "deliveryFee": {
           "type": "integer",
-          "description": "Delivery fee in Philippine Pesos (0 for Dine-in, Pick-up, or orders >= 500)."
+          "description": "Takeaway box / delivery fee in Philippine Pesos."
         },
         "total": {
           "type": "integer",
@@ -129,7 +295,7 @@
         },
         "paymentMethod": {
           "type": "string",
-          "description": "Selected payment method label."
+          "description": "Selected payment method label (Cash, GCash/QRPh, or Credit/Debit Card)."
         },
         "orderSlip": {
           "type": "string",
@@ -138,7 +304,7 @@
         "status": {
           "type": "string",
           "enum": ["pending", "sent", "confirmed", "ready", "completed", "cancelled"],
-          "description": "Real-time lifecycle status of the order (Pending -> Confirmed -> Ready for Pickup/Delivery -> Completed/Cancelled)."
+          "description": "Real-time lifecycle status of the order."
         },
         "createdAt": {
           "type": "string",
@@ -174,7 +340,11 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Per-user customer profile and LaLuna x Stampee digital loyalty card record."
+      "description": "Per-user customer profile, delivery/seating/payment preferences, lifetime order summary, and active LaLuna x Stampee loyalty membership details."
+    },
+    "/users/{userId}/loyaltyCards/{cardId}": {
+      "schema": { "$ref": "#/entities/LoyaltyCardRecord" },
+      "description": "Per-user loyalty program card history subcollection tracking active, completed, redeemed, and archived 8-stamp cards."
     },
     "/users/{userId}/orders/{orderId}": {
       "schema": { "$ref": "#/entities/CafeOrder" },
