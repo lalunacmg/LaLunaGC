@@ -1969,7 +1969,7 @@
               const isCustom = !!(item.variants || item.flavors || item.addOns);
               const visual = MENU_VISUAL_MAP[item.id] || { icon: '🍽️', bg: 'from-orange-500/20 to-zinc-800/30 border-luna-orange/40' };
               const visualContent = visual.img
-                ? `<img src="${visual.img}?v=16" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105"><div class="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-luna-card to-transparent"></div>`
+                ? `<img src="${visual.img}?v=17" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105"><div class="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-luna-card to-transparent"></div>`
                 : `<div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br ${visual.bg} border flex items-center justify-center text-5xl sm:text-6xl shadow-lg transition-transform duration-200 group-hover:scale-105">${visual.icon}</div>`;
               return `
                 <div onclick="openItemModal('${item.id}')" style="animation-delay:${delay}ms" class="animate-card group bg-luna-card hover:bg-[#1f1f25] border ${item.bestseller ? 'border-amber-500/45' : 'border-luna-border'} hover:border-luna-orange/60 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-luna-orange/10 active:scale-[0.98] rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 flex flex-col">
