@@ -888,26 +888,26 @@ private fun MenuItemCard(
         )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top Hero Visual Stage: uniform 1:1 edge-to-edge dark studio food photography
+            // Top Visual Stage: uniform proportionate 4:3 dark studio food & drink photography
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .background(Color(0xFF15171C)),
+                    .aspectRatio(4f / 3f)
+                    .background(Color(0xFF13151B)),
                 contentAlignment = Alignment.Center
             ) {
                 if (visual.imageRes != null) {
                     Image(
                         painter = painterResource(id = visual.imageRes),
                         contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
                     // Subtle bottom gradient so the dark studio photo transitions seamlessly into the card
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(28.dp)
+                            .height(20.dp)
                             .align(Alignment.BottomCenter)
                             .background(
                                 Brush.verticalGradient(
@@ -918,8 +918,8 @@ private fun MenuItemCard(
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(86.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
@@ -931,7 +931,7 @@ private fun MenuItemCard(
                             .border(
                                 1.2.dp,
                                 visual.accent.copy(alpha = 0.55f),
-                                RoundedCornerShape(24.dp)
+                                RoundedCornerShape(20.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -939,7 +939,7 @@ private fun MenuItemCard(
                             imageVector = visual.icon,
                             contentDescription = item.name,
                             tint = visual.accent,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(40.dp)
                         )
                     }
                 }
@@ -976,12 +976,11 @@ private fun MenuItemCard(
                     }
                 }
 
-                // Top-right + Quick-Add button overlay
+                // Top-right + Quick-Add button overlay (48dp accessible hit area, sleek 30dp visual)
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(40.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             if (!item.requiresCustomization) justAdded = true
@@ -992,13 +991,13 @@ private fun MenuItemCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(9.dp))
                             .background(buttonColor)
                             .border(
                                 1.2.dp,
                                 if (justAdded) LunaEmerald else LunaOrange.copy(alpha = 0.80f),
-                                RoundedCornerShape(10.dp)
+                                RoundedCornerShape(9.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1006,7 +1005,7 @@ private fun MenuItemCard(
                             imageVector = if (justAdded) Icons.Filled.Check else Icons.Filled.Add,
                             contentDescription = stringResource(R.string.cd_quick_add),
                             tint = Color.White,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }

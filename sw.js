@@ -1,4 +1,4 @@
-const CACHE_NAME = 'laluna-cafe-v33';
+const CACHE_NAME = 'laluna-cafe-v34';
 const CORE_ASSETS = [
   './',
   './index.html',

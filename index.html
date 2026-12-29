@@ -2272,14 +2272,14 @@
               const isCustom = !!(item.variants || item.flavors || item.addOns);
               const visual = MENU_VISUAL_MAP[item.id] || { icon: '🍽️', bg: 'from-orange-500/20 to-zinc-800/30 border-luna-orange/40' };
               const visualContent = visual.img
-                ? `<img src="${visual.img}?v=18" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"><div class="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0D0D11] to-transparent"></div>`
-                : `<div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br ${visual.bg} border flex items-center justify-center text-5xl sm:text-6xl shadow-lg transition-transform duration-200 group-hover:scale-105">${visual.icon}</div>`;
+                ? `<img src="${visual.img}?v=19" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105"><div class="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#0D0D11] to-transparent"></div>`
+                : `<div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br ${visual.bg} border flex items-center justify-center text-4xl sm:text-5xl shadow-lg transition-transform duration-200 group-hover:scale-105">${visual.icon}</div>`;
               return `
                 <div onclick="openItemModal('${item.id}')" style="animation-delay:${delay}ms" class="animate-card group bg-[#0D0D11] hover:bg-[#131318] border ${item.bestseller ? 'border-amber-500/40' : 'border-[#21212A]'} hover:border-luna-orange/60 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-luna-orange/10 active:scale-[0.98] rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 flex flex-col">
-                  <div class="relative aspect-square w-full bg-[#15171C] flex items-center justify-center overflow-hidden">
+                  <div class="relative aspect-[4/3] w-full bg-[#13151B] flex items-center justify-center overflow-hidden">
                     ${visualContent}
-                    ${item.bestseller ? '<span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/75 border border-amber-500/60 text-[9px] font-black text-luna-gold shadow">★ BEST</span>' : ''}
-                    <button type="button" onclick="quickAddItem(event, '${item.id}')" aria-label="Quick add ${escapeHtml(item.name)}" class="absolute top-2.5 right-2.5 w-9 h-9 rounded-xl bg-[#0B0B0E]/80 backdrop-blur-sm border border-luna-orange/70 group-hover:bg-luna-orange text-white flex items-center justify-center text-lg font-bold leading-none transition-all duration-200 active:scale-90 shadow">+</button>
+                    ${item.bestseller ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/75 border border-amber-500/60 text-[9px] font-black text-luna-gold shadow">★ BEST</span>' : ''}
+                    <button type="button" onclick="quickAddItem(event, '${item.id}')" aria-label="Quick add ${escapeHtml(item.name)}" class="absolute top-2 right-2 w-8 h-8 rounded-lg bg-[#0B0B0E]/80 backdrop-blur-sm border border-luna-orange/70 group-hover:bg-luna-orange text-white flex items-center justify-center text-base font-bold leading-none transition-all duration-200 active:scale-90 shadow">+</button>
                   </div>
                   <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
                     <div class="space-y-1">
