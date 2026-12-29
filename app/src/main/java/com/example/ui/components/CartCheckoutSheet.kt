@@ -275,11 +275,11 @@ fun CartCheckoutSheet(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp)
-                                .clip(RoundedCornerShape(9.dp))
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { onModeChange(mode) }
                                 .testTag("cart_mode_${mode.wireValue}"),
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (active) LunaOrange else Color.Transparent
                         ) {
                             Row(
@@ -414,8 +414,7 @@ fun CartCheckoutSheet(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             IconButton(
-                                                onClick = { onUpdateItemQty(item.cartId, -1) },
-                                                modifier = Modifier.size(38.dp)
+                                                onClick = { onUpdateItemQty(item.cartId, -1) }
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Filled.Remove,
@@ -430,8 +429,7 @@ fun CartCheckoutSheet(
                                                 color = Color.White
                                             )
                                             IconButton(
-                                                onClick = { onUpdateItemQty(item.cartId, 1) },
-                                                modifier = Modifier.size(38.dp)
+                                                onClick = { onUpdateItemQty(item.cartId, 1) }
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Filled.Add,
@@ -448,9 +446,7 @@ fun CartCheckoutSheet(
                                         ) {
                                             IconButton(
                                                 onClick = { onRemoveItem(item.cartId) },
-                                                modifier = Modifier
-                                                    .size(38.dp)
-                                                    .testTag("cart_delete_${item.cartId}")
+                                                modifier = Modifier.testTag("cart_delete_${item.cartId}")
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Filled.DeleteOutline,
@@ -612,8 +608,7 @@ fun CartCheckoutSheet(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             IconButton(
-                                                onClick = { onDinePaxDelta(-1) },
-                                                modifier = Modifier.size(40.dp)
+                                                onClick = { onDinePaxDelta(-1) }
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Filled.Remove,
@@ -629,8 +624,7 @@ fun CartCheckoutSheet(
                                                 modifier = Modifier.padding(horizontal = 6.dp)
                                             )
                                             IconButton(
-                                                onClick = { onDinePaxDelta(1) },
-                                                modifier = Modifier.size(40.dp)
+                                                onClick = { onDinePaxDelta(1) }
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Filled.Add,
@@ -641,10 +635,11 @@ fun CartCheckoutSheet(
                                             }
                                         }
                                     }
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
                                             text = "Seating Area",
                                             style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
                                             color = LunaTextSecondary
                                         )
                                         Row(
@@ -656,7 +651,7 @@ fun CartCheckoutSheet(
                                                 Surface(
                                                     modifier = Modifier
                                                         .weight(1f)
-                                                        .height(48.dp)
+                                                        .height(50.dp)
                                                         .clip(RoundedCornerShape(12.dp))
                                                         .clickable { onDineSeatingChange(area) }
                                                         .testTag("seating_${area.name.lowercase()}"),
@@ -670,7 +665,7 @@ fun CartCheckoutSheet(
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .padding(horizontal = 8.dp),
+                                                            .padding(horizontal = 6.dp),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Text(
@@ -1022,7 +1017,7 @@ fun CartCheckoutSheet(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 60.dp)
+                                        .heightIn(min = 64.dp)
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { onPaymentMethodChange(method) }
                                         .testTag("payment_${method.name.lowercase()}"),
@@ -1036,14 +1031,14 @@ fun CartCheckoutSheet(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(11.dp))
                                                 .background(
                                                     if (active) LunaOrange.copy(alpha = 0.22f) else LunaCardElevated
                                                 ),

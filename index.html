@@ -387,30 +387,64 @@
           <label class="text-[11px] text-zinc-400 font-extrabold uppercase tracking-wider block mb-1">Default Rider / Order Notes</label>
           <input id="profNotesInput" type="text" maxlength="200" placeholder="Near blue gate, call on arrival..." class="w-full bg-zinc-900 border border-luna-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-luna-orange">
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="text-[11px] text-zinc-400 font-extrabold uppercase tracking-wider block mb-1">Preferred Seating</label>
-            <select id="profSeatingInput" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-2.5 py-2.5 text-xs text-white focus:outline-none focus:border-luna-orange">
-              <option value="Cafe Indoor (No AC)">Cafe Indoor (No AC)</option>
-              <option value="Al Fresco">Al Fresco</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-[11px] text-zinc-400 font-extrabold uppercase tracking-wider block mb-1">Preferred Payment</label>
-            <select id="profPaymentInput" class="w-full bg-zinc-900 border border-luna-border rounded-xl px-2.5 py-2.5 text-xs text-white focus:outline-none focus:border-luna-orange">
-              <option value="Cash">Cash</option>
-              <option value="GCash/QRPh">GCash/QRPh</option>
-              <option value="Credit/Debit Card">Credit/Debit Card</option>
-            </select>
+        <div class="space-y-2">
+          <label class="text-[11px] text-zinc-400 font-extrabold uppercase tracking-wider block">Preferred Seating Area</label>
+          <input id="profSeatingInput" type="hidden" value="Cafe Indoor (No AC)">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-prof-seat="Cafe Indoor (No AC)" onclick="selectProfileSeating('Cafe Indoor (No AC)')" class="prof-seat-btn min-h-[48px] px-2 rounded-xl border border-luna-orange bg-luna-orange/15 text-luna-orangeLight text-xs font-extrabold flex items-center justify-center text-center transition active:scale-[0.98]">Cafe Indoor (No AC)</button>
+            <button type="button" data-prof-seat="Al Fresco" onclick="selectProfileSeating('Al Fresco')" class="prof-seat-btn min-h-[48px] px-2 rounded-xl border border-luna-border bg-zinc-900 text-zinc-400 text-xs font-extrabold flex items-center justify-center text-center transition active:scale-[0.98]">Al Fresco</button>
           </div>
         </div>
 
-        <button type="submit" class="w-full bg-luna-orange hover:bg-luna-orangeLight text-white font-black py-3 rounded-xl transition active:scale-[0.98] glow-orange">
+        <div class="space-y-2">
+          <label class="text-[11px] text-zinc-400 font-extrabold uppercase tracking-wider block">Preferred Payment Method</label>
+          <input id="profPaymentInput" type="hidden" value="Cash">
+          <div class="flex flex-col gap-2">
+            <button type="button" data-prof-pay="Cash" onclick="selectProfilePayment('Cash')" class="prof-pay-btn w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl border border-luna-orange bg-luna-orange/15 text-left flex items-center gap-3 transition active:scale-[0.99]">
+              <span class="prof-pay-icon w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-luna-orange/20 text-luna-orangeLight">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path stroke-linecap="round" d="M6 12h.01M18 12h.01"/></svg>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="prof-pay-title block text-sm font-black text-luna-orangeLight leading-tight truncate">Cash</span>
+                <span class="prof-pay-sub block text-[11px] font-semibold text-zinc-200 leading-tight mt-0.5 truncate">Cash on delivery, counter, or table</span>
+              </span>
+              <span class="prof-pay-check w-5 h-5 rounded-full shrink-0 border border-luna-orange bg-luna-orange text-white flex items-center justify-center">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </span>
+            </button>
+            <button type="button" data-prof-pay="GCash/QRPh" onclick="selectProfilePayment('GCash/QRPh')" class="prof-pay-btn w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
+              <span class="prof-pay-icon w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-zinc-800 text-zinc-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path stroke-linecap="round" d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 7h3"/></svg>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="prof-pay-title block text-sm font-black text-white leading-tight truncate">GCash/QRPh</span>
+                <span class="prof-pay-sub block text-[11px] font-semibold text-zinc-400 leading-tight mt-0.5 truncate">Instant QR / E-Wallet</span>
+              </span>
+              <span class="prof-pay-check w-5 h-5 rounded-full shrink-0 border border-zinc-600 bg-transparent text-transparent flex items-center justify-center">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </span>
+            </button>
+            <button type="button" data-prof-pay="Credit/Debit Card" onclick="selectProfilePayment('Credit/Debit Card')" class="prof-pay-btn w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
+              <span class="prof-pay-icon w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-zinc-800 text-zinc-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-linecap="round" d="M2 10h20M6 15h4m6-1a2 2 0 010 2m2.5-3.5a4 4 0 010 5"/></svg>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="prof-pay-title block text-sm font-black text-white leading-tight truncate">Credit/Debit Card</span>
+                <span class="prof-pay-sub block text-[11px] font-semibold text-zinc-400 leading-tight mt-0.5 truncate">Tap on terminal • No card details needed</span>
+              </span>
+              <span class="prof-pay-check w-5 h-5 rounded-full shrink-0 border border-zinc-600 bg-transparent text-transparent flex items-center justify-center">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full min-h-[48px] bg-luna-orange hover:bg-luna-orangeLight text-white font-black py-3 rounded-xl transition active:scale-[0.98] glow-orange">
           SAVE CUSTOMER &amp; LOYALTY DETAILS
         </button>
         <div class="grid grid-cols-2 gap-2 pt-1">
-          <button type="button" onclick="closeModal('profileModal'); openLoyaltyModal();" class="py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-luna-orange/40 text-luna-orangeLight text-xs font-extrabold transition">★ Loyalty Card</button>
-          <button type="button" onclick="closeModal('profileModal'); openHistoryModal();" class="py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-luna-border text-zinc-200 text-xs font-extrabold transition">🧾 Order History</button>
+          <button type="button" onclick="closeModal('profileModal'); openLoyaltyModal();" class="min-h-[46px] rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-luna-orange/40 text-luna-orangeLight text-xs font-extrabold flex items-center justify-center gap-1.5 transition">★ Loyalty Card</button>
+          <button type="button" onclick="closeModal('profileModal'); openHistoryModal();" class="min-h-[46px] rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-luna-border text-zinc-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition">🧾 Order History</button>
         </div>
       </form>
     </div>
@@ -503,9 +537,9 @@
           <button type="button" onclick="closeModal('cartModal')" class="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
         </div>
         <div class="bg-zinc-900 p-1 rounded-xl border border-luna-border grid grid-cols-3 gap-1">
-          <button type="button" onclick="setOrderMode('dinein')" id="cartModeDinein" class="min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white whitespace-nowrap">🍽️ <span>Dine-in</span></button>
-          <button type="button" onclick="setOrderMode('pickup')" id="cartModePickup" class="min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white whitespace-nowrap">🛍️ <span>Pick-up</span></button>
-          <button type="button" onclick="setOrderMode('delivery')" id="cartModeDelivery" class="min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 bg-luna-orange text-white whitespace-nowrap">🛵 <span>Delivery</span></button>
+          <button type="button" onclick="setOrderMode('dinein')" id="cartModeDinein" class="min-h-[44px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white whitespace-nowrap">🍽️ <span>Dine-in</span></button>
+          <button type="button" onclick="setOrderMode('pickup')" id="cartModePickup" class="min-h-[44px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white whitespace-nowrap">🛍️ <span>Pick-up</span></button>
+          <button type="button" onclick="setOrderMode('delivery')" id="cartModeDelivery" class="min-h-[44px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 bg-luna-orange text-white whitespace-nowrap">🛵 <span>Delivery</span></button>
         </div>
       </div>
 
@@ -521,16 +555,23 @@
           <div id="dineinFields" class="hidden space-y-3 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-orange/30">
             <div class="text-xs font-black text-luna-orangeLight">🍽️ ADVANCE DINE-IN RESERVATION</div>
             <div class="grid grid-cols-2 gap-2">
-              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Arrival Date *</label><input id="dineDate" type="date" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
-              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Arrival Time *</label><input id="dineTime" type="time" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Arrival Date *</label><input id="dineDate" type="date" class="w-full min-h-[44px] bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
+              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Arrival Time *</label><input id="dineTime" type="time" class="w-full min-h-[44px] bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Guests (Pax) *</label><input id="dinePax" type="number" min="1" max="50" value="2" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange"></div>
-              <div><label class="text-[11px] text-zinc-400 font-bold block mb-1">Seating Area</label>
-                <select id="dineSeating" class="w-full bg-luna-card border border-luna-border rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
-                  <option value="Cafe Indoor (No AC)">Cafe Indoor (No AC)</option>
-                  <option value="Al Fresco">Al Fresco</option>
-                </select>
+            <div class="flex items-center justify-between gap-3">
+              <label for="dinePax" class="text-xs text-zinc-300 font-bold">Guests (Pax) *</label>
+              <div class="flex items-center bg-luna-card border border-luna-border rounded-xl overflow-hidden">
+                <button type="button" onclick="adjustDinePax(-1)" class="w-11 h-11 flex items-center justify-center text-base font-black text-zinc-300 hover:text-white active:scale-90 transition">−</button>
+                <input id="dinePax" type="number" min="1" max="50" value="2" class="w-12 bg-transparent text-center text-sm font-black text-white focus:outline-none">
+                <button type="button" onclick="adjustDinePax(1)" class="w-11 h-11 flex items-center justify-center text-base font-black text-zinc-300 hover:text-white active:scale-90 transition">+</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <label class="text-xs text-zinc-300 font-bold block">Seating Area</label>
+              <input id="dineSeating" type="hidden" value="Cafe Indoor (No AC)">
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-seat="Cafe Indoor (No AC)" onclick="selectSeatingArea('Cafe Indoor (No AC)')" class="seat-btn min-h-[48px] px-2 rounded-xl border border-luna-orange bg-luna-orange/15 text-luna-orangeLight text-xs font-extrabold flex items-center justify-center text-center transition active:scale-[0.98]">Cafe Indoor (No AC)</button>
+                <button type="button" data-seat="Al Fresco" onclick="selectSeatingArea('Al Fresco')" class="seat-btn min-h-[48px] px-2 rounded-xl border border-luna-border bg-luna-card text-zinc-400 text-xs font-extrabold flex items-center justify-center text-center transition active:scale-[0.98]">Al Fresco</button>
               </div>
             </div>
           </div>
@@ -538,12 +579,12 @@
           <div id="pickupFields" class="hidden space-y-3 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-green/30">
             <div class="text-xs font-black text-emerald-400">🛍️ PICK-UP SCHEDULE</div>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="pickupAsapBtn" onclick="setPickupType('asap')" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight flex items-center justify-center text-center transition active:scale-95">ASAP (15–20 mins)</button>
-              <button type="button" id="pickupSchedBtn" onclick="setPickupType('scheduled')" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border border-luna-border bg-luna-card text-zinc-400 flex items-center justify-center text-center transition active:scale-95">Schedule Time</button>
+              <button type="button" id="pickupAsapBtn" onclick="setPickupType('asap')" class="min-h-[48px] px-2.5 rounded-xl text-xs font-extrabold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight flex items-center justify-center text-center transition active:scale-95">ASAP (15–20 mins)</button>
+              <button type="button" id="pickupSchedBtn" onclick="setPickupType('scheduled')" class="min-h-[48px] px-2.5 rounded-xl text-xs font-extrabold border border-luna-border bg-luna-card text-zinc-400 flex items-center justify-center text-center transition active:scale-95">Schedule Time</button>
             </div>
             <div id="pickupTimeBox" class="hidden">
               <label class="text-[11px] text-zinc-400 font-bold block mb-1">Preferred Pick-up Time *</label>
-              <input id="pickupTime" type="time" class="w-full bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
+              <input id="pickupTime" type="time" class="w-full min-h-[44px] bg-luna-card border border-luna-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-luna-orange">
             </div>
           </div>
 
@@ -559,10 +600,10 @@
             </div>
 
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="pinGpsBtn" onclick="pinCurrentBrowserLocation()" class="min-h-[44px] px-2.5 rounded-xl border border-luna-orange/60 bg-luna-orange/15 hover:bg-luna-orange/25 text-luna-orangeLight text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95">
+              <button type="button" id="pinGpsBtn" onclick="pinCurrentBrowserLocation()" class="min-h-[48px] px-2.5 rounded-xl border border-luna-orange/60 bg-luna-orange/15 hover:bg-luna-orange/25 text-luna-orangeLight text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95">
                 <span>📍</span><span>PIN MY GPS</span>
               </button>
-              <button type="button" id="openMapPickerBtn" onclick="openMapPickerModal()" class="min-h-[44px] px-2.5 rounded-xl border border-emerald-500/50 bg-luna-card hover:bg-zinc-800 text-emerald-400 text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95">
+              <button type="button" id="openMapPickerBtn" onclick="openMapPickerModal()" class="min-h-[48px] px-2.5 rounded-xl border border-emerald-500/50 bg-luna-card hover:bg-zinc-800 text-emerald-400 text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95">
                 <span>🗺️</span><span id="openMapPickerLabel">PICK ON MAP</span>
               </button>
             </div>
@@ -579,7 +620,7 @@
           <div>
             <label class="text-xs text-zinc-300 font-extrabold uppercase tracking-wider block mb-2">PAYMENT METHOD</label>
             <div class="flex flex-col gap-2">
-              <button type="button" onclick="selectPayment('Cash')" data-pay="Cash" class="pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border border-luna-orange bg-luna-orange/15 text-left flex items-center gap-3 transition active:scale-[0.99]">
+              <button type="button" onclick="selectPayment('Cash')" data-pay="Cash" class="pay-btn w-full min-h-[64px] px-3.5 py-3 rounded-2xl border border-luna-orange bg-luna-orange/15 text-left flex items-center gap-3 transition active:scale-[0.99]">
                 <span class="pay-icon w-10 h-10 rounded-xl shrink-0 flex items-center justify-center bg-luna-orange/20 text-luna-orangeLight">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path stroke-linecap="round" d="M6 12h.01M18 12h.01"/>
@@ -594,7 +635,7 @@
                 </span>
               </button>
 
-              <button type="button" onclick="selectPayment('GCash/QRPh')" data-pay="GCash/QRPh" class="pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
+              <button type="button" onclick="selectPayment('GCash/QRPh')" data-pay="GCash/QRPh" class="pay-btn w-full min-h-[64px] px-3.5 py-3 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
                 <span class="pay-icon w-10 h-10 rounded-xl shrink-0 flex items-center justify-center bg-zinc-800 text-zinc-400">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path stroke-linecap="round" d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 7h3"/>
@@ -609,7 +650,7 @@
                 </span>
               </button>
 
-              <button type="button" onclick="selectPayment('Credit/Debit Card')" data-pay="Credit/Debit Card" class="pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
+              <button type="button" onclick="selectPayment('Credit/Debit Card')" data-pay="Credit/Debit Card" class="pay-btn w-full min-h-[64px] px-3.5 py-3 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
                 <span class="pay-icon w-10 h-10 rounded-xl shrink-0 flex items-center justify-center bg-zinc-800 text-zinc-400">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-linecap="round" d="M2 10h20M6 15h4m6-1a2 2 0 010 2m2.5-3.5a4 4 0 010 5"/>
@@ -923,6 +964,7 @@
       <button type="button" onclick="closeModal('successModal'); openHistoryModal();" class="w-full py-3 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white text-xs font-black tracking-wide transition active:scale-95 glow-orange">📡 Track Live Order Status</button>
       <button type="button" id="shareMessengerDirectBtn" onclick="shareOrderToMessenger()" class="hidden w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-luna-border text-white text-xs font-black tracking-wide transition active:scale-95">📲 Share Full Order Text</button>
       <a id="openMessengerAnchor" href="https://m.me/laluna.cmg" target="_blank" rel="noopener noreferrer" onclick="return handleMessengerAnchorClick(event)" class="block w-full py-3 rounded-xl bg-luna-messenger hover:bg-blue-500 text-white text-xs font-extrabold transition active:scale-95 glow-messenger">💬 Open Messenger (m.me/laluna.cmg)</a>
+      <button type="button" id="copySlipBtn" onclick="copyLastOrder()" class="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-luna-border text-zinc-200 hover:text-white text-xs font-extrabold transition active:scale-95">📋 Copy Slip</button>
       <button type="button" onclick="closeModal('successModal')" class="w-full py-2.5 rounded-xl border border-luna-border text-zinc-300 hover:text-white text-xs font-bold">Back to Menu</button>
     </div>
   </div>
@@ -1287,6 +1329,48 @@
       return 'EMBER MEMBER';
     }
 
+    function normalizeSeatingArea(area) {
+      return area === 'Al Fresco' ? 'Al Fresco' : 'Cafe Indoor (No AC)';
+    }
+
+    function normalizePaymentMethod(method) {
+      return ['Cash', 'GCash/QRPh', 'Credit/Debit Card'].includes(method) ? method : 'Cash';
+    }
+
+    function selectProfileSeating(area) {
+      const normalized = normalizeSeatingArea(area);
+      const input = document.getElementById('profSeatingInput');
+      if (input) input.value = normalized;
+      document.querySelectorAll('.prof-seat-btn').forEach((btn) => {
+        const active = btn.dataset.profSeat === normalized;
+        btn.className = `prof-seat-btn min-h-[48px] px-2 rounded-xl border text-xs font-extrabold flex items-center justify-center text-center transition active:scale-[0.98] ${
+          active
+            ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight'
+            : 'border-luna-border bg-zinc-900 text-zinc-400 hover:text-white'
+        }`;
+      });
+    }
+
+    function selectProfilePayment(method) {
+      const normalized = normalizePaymentMethod(method);
+      const input = document.getElementById('profPaymentInput');
+      if (input) input.value = normalized;
+      document.querySelectorAll('.prof-pay-btn').forEach((btn) => {
+        const active = btn.dataset.profPay === normalized;
+        btn.className = `prof-pay-btn w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl border text-left flex items-center gap-3 transition active:scale-[0.99] ${
+          active ? 'border-luna-orange bg-luna-orange/15' : 'border-luna-border bg-zinc-900'
+        }`;
+        const icon = btn.querySelector('.prof-pay-icon');
+        const title = btn.querySelector('.prof-pay-title');
+        const sub = btn.querySelector('.prof-pay-sub');
+        const check = btn.querySelector('.prof-pay-check');
+        if (icon) icon.className = `prof-pay-icon w-9 h-9 rounded-xl shrink-0 flex items-center justify-center ${active ? 'bg-luna-orange/20 text-luna-orangeLight' : 'bg-zinc-800 text-zinc-400'}`;
+        if (title) title.className = `prof-pay-title block text-sm font-black leading-tight truncate ${active ? 'text-luna-orangeLight' : 'text-white'}`;
+        if (sub) sub.className = `prof-pay-sub block text-[11px] font-semibold leading-tight mt-0.5 truncate ${active ? 'text-zinc-200' : 'text-zinc-400'}`;
+        if (check) check.className = `prof-pay-check w-5 h-5 rounded-full shrink-0 border flex items-center justify-center ${active ? 'border-luna-orange bg-luna-orange text-white' : 'border-zinc-600 bg-transparent text-transparent'}`;
+      });
+    }
+
     // CUSTOMER & LOYALTY DATABASE PROFILE
     function openProfileModal() {
       document.getElementById('profNameInput').value = state.profile.name || state.member?.name || '';
@@ -1295,10 +1379,8 @@
       document.getElementById('profBirthdayInput').value = state.profile.birthday || '';
       document.getElementById('profAddressInput').value = state.profile.defaultDeliveryAddress || '';
       document.getElementById('profNotesInput').value = state.profile.deliveryNotes || '';
-      document.getElementById('profSeatingInput').value = state.profile.preferredSeatingArea === 'Al Fresco' ? 'Al Fresco' : 'Cafe Indoor (No AC)';
-      document.getElementById('profPaymentInput').value = ['Cash', 'GCash/QRPh', 'Credit/Debit Card'].includes(state.profile.preferredPaymentMethod)
-        ? state.profile.preferredPaymentMethod
-        : 'Cash';
+      selectProfileSeating(state.profile.preferredSeatingArea);
+      selectProfilePayment(state.profile.preferredPaymentMethod);
 
       const liveStamps = liveStampeeCardState?.stamps ?? 0;
       const liveMax = liveStampeeCardState?.totalStamps ?? 8;
@@ -1340,8 +1422,8 @@
         birthday: document.getElementById('profBirthdayInput').value.trim(),
         defaultDeliveryAddress: document.getElementById('profAddressInput').value.trim(),
         deliveryNotes: document.getElementById('profNotesInput').value.trim(),
-        preferredSeatingArea: document.getElementById('profSeatingInput').value,
-        preferredPaymentMethod: document.getElementById('profPaymentInput').value
+        preferredSeatingArea: normalizeSeatingArea(document.getElementById('profSeatingInput').value),
+        preferredPaymentMethod: normalizePaymentMethod(document.getElementById('profPaymentInput').value)
       };
       safeStorageSet('laluna_guest_profile', state.profile);
       syncProfileUI(true);
@@ -1357,7 +1439,6 @@
       const custPhone = document.getElementById('custPhone');
       const custAddress = document.getElementById('custAddress');
       const deliveryNotes = document.getElementById('deliveryNotes');
-      const dineSeating = document.getElementById('dineSeating');
       if (custName && (applyPrefs || !custName.value) && displayName) custName.value = displayName;
       const phone = state.profile.phone || state.member?.phone || '';
       if (custPhone && (applyPrefs || !custPhone.value) && phone) custPhone.value = phone;
@@ -1367,8 +1448,8 @@
       if (deliveryNotes && (applyPrefs || !deliveryNotes.value) && state.profile.deliveryNotes) {
         deliveryNotes.value = state.profile.deliveryNotes;
       }
-      if (dineSeating && state.profile.preferredSeatingArea) {
-        dineSeating.value = state.profile.preferredSeatingArea;
+      if (typeof selectSeatingArea === 'function') {
+        selectSeatingArea(state.profile.preferredSeatingArea);
       }
       if (applyPrefs && state.profile.preferredPaymentMethod && typeof selectPayment === 'function') {
         selectPayment(state.profile.preferredPaymentMethod);
@@ -2362,7 +2443,7 @@
         const active = m === mode;
         const cap = m.charAt(0).toUpperCase() + m.slice(1);
         document.getElementById('mode' + cap).className = `px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 whitespace-nowrap flex items-center justify-center gap-1.5 ${active ? 'bg-luna-orange text-white shadow-lg shadow-luna-orange/30' : 'text-zinc-300 hover:text-white'}`;
-        document.getElementById('cartMode' + cap).className = `min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 whitespace-nowrap ${active ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+        document.getElementById('cartMode' + cap).className = `min-h-[44px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 whitespace-nowrap ${active ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
       });
       document.getElementById('dineinFields').classList.toggle('hidden', mode !== 'dinein');
       document.getElementById('pickupFields').classList.toggle('hidden', mode !== 'pickup');
@@ -2391,9 +2472,33 @@
     function setPickupType(type) {
       state.pickupType = type;
       const isAsap = type === 'asap';
-      document.getElementById('pickupAsapBtn').className = `min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center text-center transition active:scale-95 ${isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
-      document.getElementById('pickupSchedBtn').className = `min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center text-center transition active:scale-95 ${!isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupAsapBtn').className = `min-h-[48px] px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center text-center transition active:scale-95 ${isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupSchedBtn').className = `min-h-[48px] px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center text-center transition active:scale-95 ${!isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
       document.getElementById('pickupTimeBox').classList.toggle('hidden', isAsap);
+      clearCheckoutError();
+    }
+
+    function adjustDinePax(delta) {
+      const input = document.getElementById('dinePax');
+      if (!input) return;
+      const current = parseInt(input.value, 10) || 2;
+      const next = Math.min(50, Math.max(1, current + delta));
+      input.value = String(next);
+      clearCheckoutError();
+    }
+
+    function selectSeatingArea(area) {
+      const normalized = normalizeSeatingArea(area);
+      const input = document.getElementById('dineSeating');
+      if (input) input.value = normalized;
+      document.querySelectorAll('.seat-btn').forEach((btn) => {
+        const active = btn.dataset.seat === normalized;
+        btn.className = `seat-btn min-h-[48px] px-2 rounded-xl border text-xs font-extrabold flex items-center justify-center text-center transition active:scale-[0.98] ${
+          active
+            ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight'
+            : 'border-luna-border bg-luna-card text-zinc-400 hover:text-white'
+        }`;
+      });
       clearCheckoutError();
     }
 
@@ -2487,10 +2592,11 @@
     }
 
     function selectPayment(method) {
-      state.paymentMethod = method;
+      const normalized = normalizePaymentMethod(method);
+      state.paymentMethod = normalized;
       document.querySelectorAll('.pay-btn').forEach(btn => {
-        const active = btn.dataset.pay === method;
-        btn.className = `pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border text-left flex items-center gap-3 transition active:scale-[0.99] ${active ? 'border-luna-orange bg-luna-orange/15' : 'border-luna-border bg-zinc-900'}`;
+        const active = btn.dataset.pay === normalized;
+        btn.className = `pay-btn w-full min-h-[64px] px-3.5 py-3 rounded-2xl border text-left flex items-center gap-3 transition active:scale-[0.99] ${active ? 'border-luna-orange bg-luna-orange/15' : 'border-luna-border bg-zinc-900'}`;
         const icon = btn.querySelector('.pay-icon');
         const title = btn.querySelector('.pay-title');
         const sub = btn.querySelector('.pay-sub');
@@ -2757,10 +2863,6 @@
       if (sendBtn) sendBtn.disabled = true;
 
       try {
-        // Save customer profile for future guest convenience
-        state.profile = { name, phone };
-        safeStorageSet('laluna_guest_profile', state.profile);
-
         const ref = '#LL-' + Math.floor(1000 + Math.random() * 9000);
         const subtotal = state.cart.reduce((s, i) => s + (i.unitPrice * i.qty), 0);
         const takeawayBox = getTakeawayBoxSummary();
@@ -2826,8 +2928,8 @@ ${totalSummaryLine}
           phone: phone || state.profile.phone,
           defaultDeliveryAddress: savedAddr || state.profile.defaultDeliveryAddress || '',
           deliveryNotes: savedNotes || state.profile.deliveryNotes || '',
-          preferredSeatingArea: savedSeating || state.profile.preferredSeatingArea || 'Cafe Indoor (No AC)',
-          preferredPaymentMethod: state.paymentMethod || state.profile.preferredPaymentMethod || 'Cash',
+          preferredSeatingArea: normalizeSeatingArea(savedSeating || state.profile.preferredSeatingArea),
+          preferredPaymentMethod: normalizePaymentMethod(state.paymentMethod || state.profile.preferredPaymentMethod),
           totalOrdersCount: Number(state.profile.totalOrdersCount || 0) + 1,
           lifetimeSpend: Number(state.profile.lifetimeSpend || 0) + Number(grandTotal || 0)
         };
@@ -3301,10 +3403,12 @@ ${totalSummaryLine}
       if (!state.lastOrderText) return;
       const ok = await copyTextReliable(state.lastOrderText);
       const btn = document.getElementById('copySlipBtn');
-      if (ok && btn) {
-        btn.textContent = '✓ Copied!';
+      if (ok) {
+        if (btn) {
+          btn.textContent = '✓ Copied!';
+          setTimeout(() => { btn.textContent = '📋 Copy Slip'; }, 2000);
+        }
         showToast('Order slip copied!');
-        setTimeout(() => { btn.textContent = '📋 Copy Slip'; }, 2000);
       } else {
         showToast('Select & copy the order slip preview above.');
       }
@@ -3410,9 +3514,11 @@ ${totalSummaryLine}
     updateInstallUiForPlatform();
     updateOpenStatusBadge();
     setInterval(updateOpenStatusBadge, 30000);
-    syncProfileUI();
+    syncProfileUI(true);
     syncLoyaltyUI();
     setOrderMode('delivery');
+    selectSeatingArea(state.profile.preferredSeatingArea);
+    selectPayment(state.profile.preferredPaymentMethod);
     renderCategories();
     renderMenu();
     ensureStaffStatusSimulationLoop();

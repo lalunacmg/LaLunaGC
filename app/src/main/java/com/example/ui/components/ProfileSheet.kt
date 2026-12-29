@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,11 +24,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.rounded.Contactless
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -558,22 +562,22 @@ fun ProfileSheet(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .height(50.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { selectedSeating = area }
                                     .testTag("profile_seating_${area.name.lowercase()}"),
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (isSelected) LunaOrange.copy(alpha = 0.16f) else LunaSurfaceDark,
                                 border = BorderStroke(
-                                    1.dp,
+                                    if (isSelected) 1.5.dp else 1.dp,
                                     if (isSelected) LunaOrange else LunaBorder
                                 )
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                                     Text(
                                         text = area.label,
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = if (isSelected) LunaOrangeLight else LunaTextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -585,7 +589,7 @@ fun ProfileSheet(
                     }
                 }
 
-                // Preferred Payment Method (aligned equal full-width cards)
+                // Preferred Payment Method (aligned equal full-width cards matching checkout)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "PREFERRED PAYMENT METHOD",
@@ -597,46 +601,91 @@ fun ProfileSheet(
                         val isSelected = selectedPayment == method
                         val subtitle = when (method) {
                             PaymentMethod.CASH -> "Cash on delivery, counter, or table"
-                            PaymentMethod.GCASH_QRPH -> "Instant QRPh / GCash transfer"
-                            PaymentMethod.CREDIT_DEBIT_CARD -> "Tap card on terminal (no card details needed)"
+                            PaymentMethod.GCASH_QRPH -> "Instant QR / E-Wallet"
+                            PaymentMethod.CREDIT_DEBIT_CARD -> "Tap on terminal • No card details needed"
+                        }
+                        val methodIcon = when (method) {
+                            PaymentMethod.CASH -> Icons.Rounded.Payments
+                            PaymentMethod.GCASH_QRPH -> Icons.Rounded.QrCode2
+                            PaymentMethod.CREDIT_DEBIT_CARD -> Icons.Rounded.Contactless
                         }
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .heightIn(min = 64.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable { selectedPayment = method }
                                 .testTag("profile_payment_${method.name.lowercase()}"),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) LunaOrange.copy(alpha = 0.16f) else LunaSurfaceDark,
-                            border = BorderStroke(1.dp, if (isSelected) LunaOrange else LunaBorder)
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) LunaOrange.copy(alpha = 0.14f) else LunaSurfaceDark,
+                            border = BorderStroke(
+                                if (isSelected) 1.5.dp else 1.dp,
+                                if (isSelected) LunaOrange else LunaBorder
+                            )
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(
+                                            if (isSelected) LunaOrange.copy(alpha = 0.22f) else LunaCardElevated
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = methodIcon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) LunaOrangeLight else LunaTextSecondary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
                                     Text(
                                         text = method.label,
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (isSelected) LunaOrangeLight else Color.White
+                                        color = if (isSelected) LunaOrangeLight else Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = subtitle,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = LunaTextSecondary
+                                        color = if (isSelected) LunaTextPrimary else LunaTextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Filled.CheckCircle,
-                                        contentDescription = null,
-                                        tint = LunaOrangeLight,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) LunaOrange else Color.Transparent)
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = if (isSelected) LunaOrange else LunaBorder,
+                                            shape = CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
