@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -887,19 +888,19 @@ private fun MenuItemCard(
         )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top Hero Visual Stage: crisp high-resolution 4x larger food/drink photography
+            // Top Hero Visual Stage: uniform 1:1 edge-to-edge dark studio food photography
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(144.dp)
-                    .background(Color(0xFF17181C)),
+                    .aspectRatio(1f)
+                    .background(Color(0xFF15171C)),
                 contentAlignment = Alignment.Center
             ) {
                 if (visual.imageRes != null) {
                     Image(
                         painter = painterResource(id = visual.imageRes),
                         contentDescription = item.name,
-                        contentScale = ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
                     // Subtle bottom gradient so the dark studio photo transitions seamlessly into the card
