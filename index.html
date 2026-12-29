@@ -7,7 +7,7 @@
 
   <!-- PWA & iOS / Android Installable App Meta Tags (relative paths for GitHub Pages) -->
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#0f0f11" />
+  <meta name="theme-color" content="#070709" />
   <meta name="format-detection" content="telephone=no" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -28,9 +28,9 @@
           fontFamily: { sans: ['Outfit', 'sans-serif'] },
           colors: {
             luna: {
-              bg: '#0f0f11',
-              card: '#18181c',
-              border: '#27272e',
+              bg: '#070709',
+              card: '#0F0F13',
+              border: '#22222B',
               orange: '#ea580c',
               orangeLight: '#f97316',
               gold: '#fbbf24',
@@ -46,7 +46,7 @@
   <style>
     html { scroll-behavior: smooth; color-scheme: dark; -webkit-text-size-adjust: 100%; }
     body {
-      background-color: #0f0f11;
+      background-color: #070709;
       color: #f4f4f5;
       -webkit-tap-highlight-color: transparent;
       overflow-x: hidden;
@@ -58,25 +58,30 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .glass {
-      background: rgba(15, 15, 17, 0.88);
-      -webkit-backdrop-filter: blur(14px);
-      backdrop-filter: blur(14px);
+      background: rgba(7, 7, 9, 0.92);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+    }
+    .hero-ember-card {
+      background:
+        radial-gradient(circle at 86% 10%, rgba(234, 88, 12, 0.30) 0%, rgba(234, 88, 12, 0.09) 38%, transparent 68%),
+        linear-gradient(160deg, #131110 0%, #0C0C10 55%, #0A0A0D 100%);
     }
     .ios-safe-top { padding-top: env(safe-area-inset-top); }
-    .ios-safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-    .ios-safe-bottom-lg { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
-    .ios-sticky-subbar { top: calc(60px + env(safe-area-inset-top)); }
+    .ios-safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    .ios-safe-bottom-lg { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+    .ios-sticky-subbar { top: calc(58px + env(safe-area-inset-top)); }
     @media (min-width: 640px) {
-      .ios-sticky-subbar { top: calc(68px + env(safe-area-inset-top)); }
+      .ios-sticky-subbar { top: calc(66px + env(safe-area-inset-top)); }
     }
     .ios-toast-pos { top: calc(1rem + env(safe-area-inset-top)); }
-    .ios-float-cart { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    .ios-float-cart { bottom: calc(5.15rem + env(safe-area-inset-bottom)); }
     .ios-drawer-height { height: 100vh; height: 100dvh; }
     .ios-modal-max-h { max-height: 90vh; max-height: 90dvh; }
     .ios-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-    .glow-orange { box-shadow: 0 0 24px rgba(234, 88, 12, 0.34); }
-    .glow-gold { box-shadow: 0 0 24px rgba(251, 191, 36, 0.34); }
-    .glow-messenger { box-shadow: 0 0 24px rgba(0, 132, 255, 0.35); }
+    .glow-orange { box-shadow: 0 0 22px rgba(234, 88, 12, 0.32); }
+    .glow-gold { box-shadow: 0 0 22px rgba(251, 191, 36, 0.30); }
+    .glow-messenger { box-shadow: 0 0 22px rgba(0, 132, 255, 0.34); }
     input[type="date"]::-webkit-calendar-picker-indicator,
     input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
     input[type="date"], input[type="time"] { min-height: 2.5rem; }
@@ -138,114 +143,120 @@
   </div>
 
   <!-- TOP HEADER -->
-  <header class="sticky top-0 z-40 glass ios-safe-top border-b border-luna-border">
-    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+  <header class="sticky top-0 z-40 glass ios-safe-top border-b border-[#1A1A22]">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2">
 
       <!-- Official Horizontal LaLuna Logo (Moon + Flame on Left) -->
-      <button type="button" onclick="window.scrollTo({top:0, behavior:'smooth'})" class="flex items-center select-none shrink-0 transition active:scale-95 focus:outline-none" aria-label="LaLuna Grill + Cafe">
-        <img src="./assets/laluna_logo_horizontal.png" alt="LaLuna Grill + Cafe" class="h-10 sm:h-12 w-auto object-contain" onerror="this.style.display='none'; document.getElementById('logoFallback').classList.remove('hidden');" />
+      <button type="button" onclick="navigateToMenu()" class="flex items-center select-none shrink-0 transition active:scale-95 focus:outline-none" aria-label="LaLuna Grill + Cafe">
+        <img src="./assets/laluna_logo_horizontal.png" alt="LaLuna Grill + Cafe" class="h-9 sm:h-11 w-auto object-contain" onerror="this.style.display='none'; document.getElementById('logoFallback').classList.remove('hidden');" />
         <span id="logoFallback" class="hidden text-lg font-black tracking-tight">
           <span class="text-emerald-500">la</span><span class="text-luna-orangeLight">Luna</span>
           <span class="text-[10px] font-extrabold text-red-500 tracking-widest ml-1">GRILL+CAFE</span>
         </span>
       </button>
 
-      <!-- Header Actions -->
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button type="button" onclick="openHistoryModal()" class="relative flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-border hover:border-zinc-500 transition active:scale-95 text-xs font-extrabold text-zinc-200" title="Live Order Tracker & History">
-          <span id="headerOrdersLiveDot" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span>🧾</span>
-          <span class="hidden sm:inline">Orders</span>
-          <span id="headerOrdersCount" class="hidden px-1.5 py-0.2 rounded-full bg-zinc-800 text-[10px] text-luna-orangeLight font-black">0</span>
-        </button>
-
-        <button type="button" onclick="openLoyaltyModal()" id="headerLoyaltyBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-orange/60 hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white">
-          <span class="text-luna-gold">★</span>
-          <span id="headerPointsBadge" class="text-luna-gold font-black">Rewards</span>
-        </button>
-
-        <button type="button" onclick="openProfileModal()" id="headerAuthBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-border hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white">
-          <span id="headerAuthIcon">🌙</span>
-          <span id="headerAuthLabel" class="max-w-[78px] truncate">Guest</span>
-        </button>
-
-        <button type="button" onclick="openCart()" id="headerCartBtn" class="relative p-2.5 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white transition active:scale-90 glow-orange" aria-label="Open Cart">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+      <!-- Header Actions (Matching Native App: Guest, Stampee, Cart Bag) -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="openProfileModal()" id="headerAuthBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#121216] border border-[#262630] hover:border-luna-orange/70 transition active:scale-95 text-xs font-extrabold text-white">
+          <svg id="headerAuthIcon" class="w-3.5 h-3.5 text-luna-orangeLight shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2.25c-4.14 0-7.5 2.02-7.5 4.5V20a1 1 0 001 1h13a1 1 0 001-1v-1.25c0-2.48-3.36-4.5-7.5-4.5z"/>
           </svg>
-          <span id="cartBadge" class="hidden absolute -top-1.5 -right-1.5 bg-luna-green text-white text-[11px] font-black w-5 h-5 rounded-full flex items-center justify-center">0</span>
+          <span id="headerAuthLabel" class="max-w-[74px] truncate">Guest</span>
+        </button>
+
+        <button type="button" onclick="openLoyaltyModal()" id="headerLoyaltyBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#121216] border border-luna-orange/50 hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white">
+          <svg class="w-3.5 h-3.5 text-luna-orangeLight shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.5l2.93 5.94 6.56.95-4.75 4.63 1.12 6.53L12 17.47 6.14 20.55l1.12-6.53-4.75-4.63 6.56-.95L12 2.5z"/>
+          </svg>
+          <span id="headerPointsBadge" class="text-white font-extrabold">Stampee</span>
+        </button>
+
+        <button type="button" onclick="openCart()" id="headerCartBtn" class="relative w-10 h-10 rounded-xl bg-luna-orange hover:bg-luna-orangeLight text-white flex items-center justify-center transition active:scale-90 glow-orange" aria-label="Open Cart">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 7h-2a4 4 0 00-8 0H6a2 2 0 00-2 2v10a3 3 0 003 3h10a3 3 0 003-3V9a2 2 0 00-2-2zm-8 0a2 2 0 114 0h-4z"/>
+          </svg>
+          <span id="cartBadge" class="hidden absolute -top-1.5 -right-1.5 bg-luna-green text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border border-luna-bg">0</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- MOBILE APP INSTALL BANNER -->
-  <div id="mobileInstallBanner" class="sm:hidden max-w-5xl mx-auto px-4 pt-3 animate-card">
-    <div class="rounded-xl bg-zinc-900 border border-luna-border px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-      <span id="mobileInstallBannerText" class="text-zinc-300">📲 Get the <strong class="text-white font-extrabold">LaLuna App</strong> for <strong class="text-luna-orangeLight font-extrabold">iOS &amp; Android</strong></span>
-      <button type="button" id="mobileInstallBannerBtn" onclick="openInstallModal()" class="px-3 py-1.5 rounded-lg bg-luna-orange text-white font-extrabold shrink-0 active:scale-95 transition">Install</button>
-    </div>
-  </div>
-
-  <!-- HERO + 3-WAY ORDER MODE + VISUAL LOYALTY CARD -->
-  <section class="max-w-5xl mx-auto px-4 pt-4 pb-3 space-y-3.5">
+  <!-- HERO + 3-WAY ORDER MODE -->
+  <section class="max-w-5xl mx-auto px-3.5 sm:px-4 pt-3.5 pb-2 space-y-3">
 
     <!-- HERO BANNER -->
-    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-zinc-900 via-[#1f140d] to-zinc-900 border border-luna-border p-5 sm:p-6 animate-card">
-      <div class="pointer-events-none absolute -top-16 -right-16 w-60 h-60 rounded-full bg-luna-orange/20 blur-3xl animate-ambient"></div>
-      <div class="pointer-events-none absolute -bottom-20 -left-16 w-52 h-52 rounded-full bg-luna-green/15 blur-3xl animate-ambient"></div>
-
+    <div class="relative overflow-hidden rounded-3xl hero-ember-card border border-[#23232C] p-4 sm:p-6 animate-card">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
         <div>
-          <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span id="heroOpenStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-red-500/15 text-red-400 border border-red-500/40">
-              <span id="heroOpenStatusDot" class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+          <div class="flex flex-wrap items-center gap-2 mb-2.5">
+            <span id="heroOpenStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide bg-[#251012] text-red-400 border border-red-500/35">
+              <span id="heroOpenStatusDot" class="w-2 h-2 rounded-full bg-red-400"></span>
               <span id="heroOpenStatusText">CLOSED • 11AM–9PM</span>
             </span>
-            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-zinc-800/90 text-zinc-200 border border-luna-border">
-              ⚡ GUEST ORDERING ENABLED
-            </span>
+            <button type="button" onclick="openLoyaltyModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide bg-[#24190C] text-luna-gold border border-amber-500/40 hover:border-amber-400 transition active:scale-95">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>
+              </svg>
+              <span>STAMPEE LOYALTY</span>
+            </button>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
-            Craving <span class="text-luna-orangeLight font-black">GRILL</span> &amp; <span class="text-luna-gold font-black">CRAFT COFFEE</span>?
+          <h1 class="text-[22px] sm:text-3xl font-black text-white tracking-tight leading-tight">
+            Craving <span class="text-luna-orangeLight">GRILL</span> &amp; <span class="text-luna-gold">CRAFT COFFEE</span>?
           </h1>
-          <p class="text-sm text-zinc-300 mt-1.5">
-            Order ahead for <strong class="text-white font-extrabold">Dine-in</strong>, <strong class="text-white font-extrabold">Pick-up</strong>, or <strong class="text-white font-extrabold">Delivery</strong> — <strong class="text-emerald-400 font-extrabold">Cafe staff</strong> updates your <strong class="text-luna-gold font-extrabold">Stampee Loyalty Card</strong> upon confirmation!
+          <p class="text-[12.5px] sm:text-sm text-zinc-400 mt-1.5 leading-snug">
+            Order ahead for <strong class="text-white font-bold">Dine-in</strong>, <strong class="text-white font-bold">Pick-up</strong>, or <strong class="text-white font-bold">Delivery</strong> — <strong class="text-emerald-400 font-extrabold">CAFE STAFF</strong> stamps your Stampee card!
           </p>
         </div>
 
-        <div class="bg-black/60 p-1 rounded-xl border border-luna-border grid grid-cols-3 gap-1 w-full lg:w-auto shrink-0">
-          <button type="button" id="modeDinein" onclick="setOrderMode('dinein')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 text-zinc-400 hover:text-white whitespace-nowrap">🍽️ Dine-in</button>
-          <button type="button" id="modePickup" onclick="setOrderMode('pickup')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 text-zinc-400 hover:text-white whitespace-nowrap">🛍️ Pick-up</button>
-          <button type="button" id="modeDelivery" onclick="setOrderMode('delivery')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 bg-luna-orange text-white whitespace-nowrap">🛵 Delivery</button>
+        <div class="bg-[#09090C] p-1.5 rounded-2xl border border-[#22222B] grid grid-cols-3 gap-1 w-full lg:w-auto shrink-0">
+          <button type="button" id="modeDinein" onclick="setOrderMode('dinein')" class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 text-zinc-300 hover:text-white whitespace-nowrap flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>
+            <span>Dine-in</span>
+          </button>
+          <button type="button" id="modePickup" onclick="setOrderMode('pickup')" class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 text-zinc-300 hover:text-white whitespace-nowrap flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6h-2c0-2.21-1.79-4-4-4S8 3.79 8 6H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6-2c1.1 0 2 .9 2 2h-4c0-1.1.9-2 2-2z"/></svg>
+            <span>Pick-up</span>
+          </button>
+          <button type="button" id="modeDelivery" onclick="setOrderMode('delivery')" class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 bg-luna-orange text-white whitespace-nowrap flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7c0-1.1-.9-2-2-2h-3v2h3v2.65L13.52 14H10V9H6c-2.21 0-4 1.79-4 4v3h2c0 1.66 1.34 3 3 3s3-1.34 3-3h4.48L19 10.35V7zM7 17c-.55 0-1-.45-1-1h2c0 .55-.45 1-1 1zm12-4c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3zm0 4c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zM5 6h5v2H5z"/></svg>
+            <span>Delivery</span>
+          </button>
         </div>
       </div>
 
-      <div id="modeBanner" class="relative z-10 mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300"></div>
+      <div id="modeBanner" class="relative z-10 mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between gap-3 text-xs text-zinc-400"></div>
     </div>
   </section>
 
   <!-- SEARCH & CATEGORY TABS -->
-  <section class="sticky ios-sticky-subbar z-30 glass border-b border-luna-border py-3">
-    <div class="max-w-5xl mx-auto px-4 space-y-3">
+  <section class="sticky ios-sticky-subbar z-30 glass border-b border-[#1A1A22] py-2.5">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-4 space-y-2.5">
       <div class="relative">
-        <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+        <svg class="w-4 h-4 text-luna-orangeLight absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.4">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
         </svg>
-        <input id="searchInput" type="text" oninput="renderMenu()" placeholder="Search Sisig, Spanish Latte, Wings, Halo-Halo..." class="w-full bg-luna-card border border-luna-border rounded-xl pl-10 pr-4 py-2.5 text-sm font-medium text-white placeholder-zinc-500 focus:outline-none focus:border-luna-orange focus:ring-1 focus:ring-luna-orange/40 transition">
+        <input id="searchInput" type="text" oninput="renderMenu()" placeholder="Search Sisig, Spanish Latte, Wings, Halo-Halo..." class="w-full bg-[#0E0E12] border border-[#22222B] rounded-2xl pl-10 pr-4 py-2.5 text-sm font-medium text-white placeholder-zinc-500 focus:outline-none focus:border-luna-orange focus:ring-1 focus:ring-luna-orange/40 transition">
       </div>
       <div id="categoryTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
     </div>
   </section>
 
   <!-- MENU GRID -->
-  <main class="max-w-5xl mx-auto px-4 py-6">
-    <div id="menuContainer" class="space-y-8"></div>
+  <main class="max-w-5xl mx-auto px-3.5 sm:px-4 py-4 sm:py-5">
+    <div id="menuContainer" class="space-y-6"></div>
   </main>
 
+  <!-- COMPACT INSTALL APP BANNER (SHOWN ABOVE FOOTER WHEN NOT INSTALLED AS PWA) -->
+  <div id="mobileInstallBanner" class="max-w-5xl mx-auto px-3.5 sm:px-4 pt-1 pb-2 animate-card">
+    <div class="rounded-2xl bg-[#0F0F13] border border-[#22222B] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+      <span id="mobileInstallBannerText" class="text-zinc-300">📲 Get the <strong class="text-white font-extrabold">LaLuna App</strong> for <strong class="text-luna-orangeLight font-extrabold">iOS &amp; Android</strong></span>
+      <button type="button" id="mobileInstallBannerBtn" onclick="openInstallModal()" class="px-3 py-1.5 rounded-xl bg-luna-orange text-white font-extrabold shrink-0 active:scale-95 transition">Install</button>
+    </div>
+  </div>
+
   <!-- FOOTER -->
-  <footer class="max-w-5xl mx-auto px-4 pt-8 pb-6 mt-6 border-t border-luna-border text-center space-y-3">
-    <div class="flex flex-wrap items-center justify-center gap-3">
+  <footer class="max-w-5xl mx-auto px-4 pt-6 pb-6 mt-2 border-t border-[#1C1C24] text-center space-y-3">
+    <div class="flex flex-wrap items-center justify-center gap-2.5">
       <a href="https://www.facebook.com/laluna.cmg" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-luna-card hover:bg-zinc-800 border border-luna-border text-xs font-extrabold text-zinc-200 hover:text-white transition active:scale-95">
         <svg class="w-4 h-4 fill-current text-blue-500" viewBox="0 0 24 24"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
         Facebook Page
@@ -274,6 +285,40 @@
       <span id="floatTotal" class="font-black text-base sm:text-lg">₱0</span>
     </button>
   </div>
+
+  <!-- BOTTOM NAVIGATION BAR (MATCHING NATIVE APP: MENU / REWARDS / ORDERS) -->
+  <nav aria-label="Primary Navigation" class="fixed bottom-0 inset-x-0 z-40 glass ios-safe-bottom border-t border-[#1A1A22]">
+    <div class="max-w-lg mx-auto px-4 pt-1.5 pb-1 grid grid-cols-3 gap-2">
+      <button type="button" id="navTabMenu" onclick="navigateToMenu()" class="flex flex-col items-center justify-center gap-1 py-0.5 transition active:scale-95">
+        <span id="navPillMenu" class="w-16 h-8 rounded-full bg-[#381B0B] text-luna-orangeLight flex items-center justify-center transition-colors">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8.1 13.34l2.83-2.83L3.91 3.5a4.008 4.008 0 000 5.66l4.19 4.18zm6.78-1.81c1.53.71 3.68.21 5.27-1.38 1.91-1.91 2.28-4.65.81-6.12-1.46-1.46-4.2-1.1-6.12.81-1.59 1.59-2.09 3.74-1.38 5.27L3.7 19.87l1.41 1.41L12 14.41l6.88 6.88 1.41-1.41L13.41 13l1.47-1.47z"/>
+          </svg>
+        </span>
+        <span id="navLabelMenu" class="text-[11px] font-extrabold text-luna-orangeLight">Menu</span>
+      </button>
+
+      <button type="button" id="navTabRewards" onclick="openLoyaltyModal()" class="flex flex-col items-center justify-center gap-1 py-0.5 transition active:scale-95">
+        <span id="navPillRewards" class="w-16 h-8 rounded-full bg-transparent text-zinc-400 flex items-center justify-center transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>
+          </svg>
+        </span>
+        <span id="navLabelRewards" class="text-[11px] font-bold text-zinc-400">Rewards</span>
+      </button>
+
+      <button type="button" id="navTabOrders" onclick="openHistoryModal()" class="flex flex-col items-center justify-center gap-1 py-0.5 transition active:scale-95">
+        <span id="navPillOrders" class="relative w-16 h-8 rounded-full bg-transparent text-zinc-400 flex items-center justify-center transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12l2-1.5L9 19l2-1.5L13 19l2-1.5L17 19V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 6h6m-6 4h4"/>
+          </svg>
+          <span id="headerOrdersLiveDot" class="hidden absolute top-0.5 right-3 w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="headerOrdersCount" class="hidden absolute -top-0.5 right-2 px-1.5 min-w-[18px] h-[18px] rounded-full bg-luna-orange text-[10px] text-white font-black flex items-center justify-center leading-none">0</span>
+        </span>
+        <span id="navLabelOrders" class="text-[11px] font-bold text-zinc-400">Orders</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- GUEST / MEMBER PROFILE MODAL -->
   <div id="profileModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1627,11 +1672,11 @@
       const displayName = liveStampeeCardState?.customerName || state.member?.name || state.profile.name || 'LaLuna Customer';
       const hasLinked = hasPersonalCard;
 
-      document.getElementById('headerPointsBadge').textContent = hasLinked ? 'My Card' : 'Rewards';
+      document.getElementById('headerPointsBadge').textContent = hasLinked ? 'My Card' : 'Stampee';
       const headerBtn = document.getElementById('headerLoyaltyBtn');
       headerBtn.className = hasLinked
-        ? 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-green/20 border border-emerald-500/60 hover:border-emerald-400 transition active:scale-95 text-xs font-extrabold text-emerald-400'
-        : 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-luna-card border border-luna-orange/60 hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white';
+        ? 'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-luna-green/20 border border-emerald-500/60 hover:border-emerald-400 transition active:scale-95 text-xs font-extrabold text-emerald-400'
+        : 'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#121216] border border-luna-orange/50 hover:border-luna-orange transition active:scale-95 text-xs font-extrabold text-white';
 
       document.getElementById('modalMemberName').textContent = hasPersonalCard && state.member?.memberId
         ? `${displayName} (${state.member.memberId})`
@@ -1842,7 +1887,7 @@
         <button type="button" onclick="setCategory('${cat}')" class="px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all duration-200 active:scale-95 border ${
           state.activeCategory === cat
             ? 'bg-luna-orange text-white border-luna-orange shadow-lg shadow-luna-orange/25'
-            : 'bg-luna-card text-zinc-300 border-luna-border hover:text-white hover:border-zinc-500'
+            : 'bg-[#121216] text-zinc-200 border-[#25252E] hover:text-white hover:border-zinc-500'
         }">${cat}</button>
       `).join('');
     }
@@ -1957,10 +2002,12 @@
         return `
         <div>
           <div class="flex items-center gap-2.5 mb-3">
-            <h2 class="text-lg sm:text-xl font-black uppercase tracking-wider text-luna-orangeLight">${escapeHtml(cat)}</h2>
-            <div class="h-px flex-1 bg-luna-border"></div>
+            <span class="w-1 h-5 rounded-full bg-gradient-to-b from-luna-gold to-luna-orange shrink-0"></span>
+            <h2 class="text-base sm:text-lg font-black uppercase tracking-wider text-white">${escapeHtml(cat)}</h2>
+            <div class="h-px flex-1 bg-[#1C1C24]"></div>
+            <span class="text-xs font-bold text-zinc-500">${items.length}</span>
           </div>
-          <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5">
             ${items.map(item => {
               const delay = Math.min(cardIndex++ * 25, 280);
               const priceLabel = item.variants
@@ -1969,23 +2016,23 @@
               const isCustom = !!(item.variants || item.flavors || item.addOns);
               const visual = MENU_VISUAL_MAP[item.id] || { icon: '🍽️', bg: 'from-orange-500/20 to-zinc-800/30 border-luna-orange/40' };
               const visualContent = visual.img
-                ? `<img src="${visual.img}?v=17" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105"><div class="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-luna-card to-transparent"></div>`
+                ? `<img src="${visual.img}?v=17" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105"><div class="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0D0D11] to-transparent"></div>`
                 : `<div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br ${visual.bg} border flex items-center justify-center text-5xl sm:text-6xl shadow-lg transition-transform duration-200 group-hover:scale-105">${visual.icon}</div>`;
               return `
-                <div onclick="openItemModal('${item.id}')" style="animation-delay:${delay}ms" class="animate-card group bg-luna-card hover:bg-[#1f1f25] border ${item.bestseller ? 'border-amber-500/45' : 'border-luna-border'} hover:border-luna-orange/60 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-luna-orange/10 active:scale-[0.98] rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 flex flex-col">
-                  <div class="relative h-36 sm:h-40 w-full bg-[#17181C] flex items-center justify-center overflow-hidden">
+                <div onclick="openItemModal('${item.id}')" style="animation-delay:${delay}ms" class="animate-card group bg-[#0D0D11] hover:bg-[#131318] border ${item.bestseller ? 'border-amber-500/40' : 'border-[#21212A]'} hover:border-luna-orange/60 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-luna-orange/10 active:scale-[0.98] rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 flex flex-col">
+                  <div class="relative h-36 sm:h-44 w-full bg-[#15171C] flex items-center justify-center overflow-hidden">
                     ${visualContent}
-                    ${item.bestseller ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-zinc-950/85 border border-amber-500/65 text-[9px] font-black text-luna-gold shadow">★ BEST</span>' : ''}
-                    <button type="button" onclick="quickAddItem(event, '${item.id}')" aria-label="Quick add ${escapeHtml(item.name)}" class="absolute top-2 right-2 w-8 h-8 rounded-xl bg-zinc-950/85 backdrop-blur-sm border border-luna-orange/75 group-hover:bg-luna-orange text-white flex items-center justify-center text-base font-black transition-all duration-200 active:scale-90 shadow">+</button>
+                    ${item.bestseller ? '<span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/75 border border-amber-500/60 text-[9px] font-black text-luna-gold shadow">★ BEST</span>' : ''}
+                    <button type="button" onclick="quickAddItem(event, '${item.id}')" aria-label="Quick add ${escapeHtml(item.name)}" class="absolute top-2.5 right-2.5 w-9 h-9 rounded-xl bg-[#0B0B0E]/80 backdrop-blur-sm border border-luna-orange/70 group-hover:bg-luna-orange text-white flex items-center justify-center text-lg font-bold leading-none transition-all duration-200 active:scale-90 shadow">+</button>
                   </div>
                   <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
                     <div class="space-y-1">
-                      <h3 class="font-black text-[15px] sm:text-[16.5px] text-white group-hover:text-luna-orangeLight transition leading-tight tracking-tight line-clamp-2">${escapeHtml(item.name)}</h3>
+                      <h3 class="font-extrabold text-[15px] sm:text-[16px] text-white group-hover:text-luna-orangeLight transition leading-tight tracking-tight line-clamp-2">${escapeHtml(item.name)}</h3>
                       ${item.desc ? `<p class="text-[11px] sm:text-[11.5px] text-zinc-400 line-clamp-2 leading-snug">${escapeHtml(item.desc)}</p>` : ''}
                     </div>
                     <div class="flex items-center justify-between gap-1.5 pt-1">
                       <div class="text-sm sm:text-[15px] font-black text-luna-orangeLight truncate">${priceLabel}</div>
-                      ${isCustom ? '<span class="px-1.5 py-0.5 rounded-full bg-zinc-900 border border-luna-border text-[8.5px] font-extrabold text-zinc-300 uppercase shrink-0">Options</span>' : ''}
+                      ${isCustom ? '<span class="px-1.5 py-0.5 rounded-full bg-[#16161C] border border-[#262630] text-[8.5px] font-extrabold text-zinc-300 uppercase shrink-0">Options</span>' : ''}
                     </div>
                   </div>
                 </div>`;
@@ -2139,7 +2186,7 @@
       ['dinein', 'pickup', 'delivery'].forEach(m => {
         const active = m === mode;
         const cap = m.charAt(0).toUpperCase() + m.slice(1);
-        document.getElementById('mode' + cap).className = `px-3 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 whitespace-nowrap ${active ? 'bg-luna-orange text-white shadow' : 'text-zinc-400 hover:text-white'}`;
+        document.getElementById('mode' + cap).className = `px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 whitespace-nowrap flex items-center justify-center gap-1.5 ${active ? 'bg-luna-orange text-white shadow-lg shadow-luna-orange/30' : 'text-zinc-300 hover:text-white'}`;
         document.getElementById('cartMode' + cap).className = `py-1.5 rounded-lg text-[11px] font-extrabold transition ${active ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
       });
       document.getElementById('dineinFields').classList.toggle('hidden', mode !== 'dinein');
@@ -2150,15 +2197,15 @@
       const modeLabel = document.getElementById('cartModeLabel');
       const cashSub = document.getElementById('cashPaySubLabel');
       if (mode === 'dinein') {
-        banner.innerHTML = `<span>🍽️ <strong class="text-white font-extrabold">ADVANCE DINE-IN:</strong> Reserve your table &amp; pre-order so your food is served fresh!</span><span class="text-emerald-400 font-black">NO DELIVERY FEE</span>`;
+        banner.innerHTML = `<div class="leading-snug"><strong class="text-white font-bold">Advance Dine-in:</strong> Reserve your table &amp; pre-order so your food is served fresh!</div><span class="text-emerald-400 font-black text-[11px] tracking-wider uppercase shrink-0">NO DELIVERY FEE</span>`;
         modeLabel.textContent = '🍽️ Advance Dine-in Reservation';
         cashSub.textContent = 'Pay at Table';
       } else if (mode === 'pickup') {
-        banner.innerHTML = `<span>🛍️ <strong class="text-white font-extrabold">SELF PICK-UP / TAKEOUT:</strong> Order ahead &amp; skip the line • <strong class="text-luna-gold font-extrabold">+₱5 box/food item</strong> (Snacks, Pasta, Rice Meals).</span><span class="text-emerald-400 font-black">READY IN 15–25 MINS</span>`;
+        banner.innerHTML = `<div class="leading-snug"><strong class="text-white font-bold">Self Pick-up:</strong> Order ahead &amp; skip the line • <strong class="text-luna-gold font-extrabold">+₱5 box/food item</strong> (Snacks, Pasta, Rice Meals).</div><span class="text-emerald-400 font-black text-[11px] tracking-wider uppercase shrink-0">15–25 MINS</span>`;
         modeLabel.textContent = '🛍️ Self Pick-up / Takeout Mode';
         cashSub.textContent = 'Pay at Counter';
       } else {
-        banner.innerHTML = `<span>🛵 Delivery fee <strong class="text-luna-orangeLight font-extrabold">confirmed in FB Messenger</strong> • <strong class="text-luna-gold font-extrabold">+₱5 box/food item</strong> (Snacks, Pasta, Rice Meals) • <strong class="text-luna-gold font-extrabold">Catarman, Brgy. Tangaro–Compol only.</strong></span><span class="text-emerald-400 font-black">TANGARO–COMPOL</span>`;
+        banner.innerHTML = `<div class="leading-snug space-y-1"><div>Delivery fee <strong class="text-luna-orangeLight font-extrabold">confirmed in FB Messenger</strong> • <strong class="text-luna-gold font-extrabold">+₱5 box/food item</strong> (Snacks, Pasta, Rice Meals).</div><div class="text-luna-gold font-extrabold">Note: We only deliver within Catarman, Brgy. Tangaro–Compol.</div></div><span class="text-luna-gold font-black text-[11px] tracking-wider uppercase shrink-0">TANGARO–COMPOL</span>`;
         modeLabel.textContent = '🛵 Delivery Mode';
         cashSub.textContent = 'Cash (COD)';
       }
@@ -3084,12 +3131,38 @@ ${totalSummaryLine}
       'successModal', 'mapPickerModal'
     ];
 
+    function setBottomNavActive(tab) {
+      ['Menu', 'Rewards', 'Orders'].forEach((name) => {
+        const isActive = name.toLowerCase() === tab;
+        const pill = document.getElementById('navPill' + name);
+        const label = document.getElementById('navLabel' + name);
+        if (pill) {
+          pill.className = `${name === 'Orders' ? 'relative ' : ''}w-16 h-8 rounded-full flex items-center justify-center transition-colors ${isActive ? 'bg-[#381B0B] text-luna-orangeLight' : 'bg-transparent text-zinc-400'}`;
+        }
+        if (label) {
+          label.className = `text-[11px] ${isActive ? 'font-extrabold text-luna-orangeLight' : 'font-bold text-zinc-400'}`;
+        }
+      });
+    }
+
+    function navigateToMenu() {
+      ['loyaltyModal', 'historyModal', 'profileModal', 'cartModal'].forEach(closeModal);
+      setBottomNavActive('menu');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function syncBodyScrollLock() {
       const anyOpen = MODAL_IDS.some((mId) => {
         const el = document.getElementById(mId);
         return el && !el.classList.contains('hidden');
       });
       document.body.classList.toggle('modal-open', anyOpen);
+
+      const loyaltyOpen = !document.getElementById('loyaltyModal')?.classList.contains('hidden');
+      const historyOpen = !document.getElementById('historyModal')?.classList.contains('hidden');
+      if (loyaltyOpen) setBottomNavActive('rewards');
+      else if (historyOpen) setBottomNavActive('orders');
+      else setBottomNavActive('menu');
     }
 
     function openModal(id) {
@@ -3112,12 +3185,12 @@ ${totalSummaryLine}
       const text = document.getElementById('heroOpenStatusText');
       if (!badge || !dot || !text) return;
       if (isOpenNow) {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-luna-green/15 text-emerald-400 border border-luna-green/40';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide bg-[#0F2418] text-emerald-400 border border-emerald-500/35';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
         text.textContent = 'OPEN NOW';
       } else {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-red-500/15 text-red-400 border border-red-500/40';
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-400';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide bg-[#251012] text-red-400 border border-red-500/35';
+        dot.className = 'w-2 h-2 rounded-full bg-red-400';
         text.textContent = 'CLOSED • 11AM–9PM';
       }
     }
