@@ -441,9 +441,9 @@
           <button type="button" onclick="closeModal('cartModal')" class="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-white transition active:scale-90">✕</button>
         </div>
         <div class="bg-zinc-900 p-1 rounded-xl border border-luna-border grid grid-cols-3 gap-1">
-          <button type="button" onclick="setOrderMode('dinein')" id="cartModeDinein" class="py-1.5 rounded-lg text-[11px] font-extrabold transition text-zinc-400">🍽️ Dine-in</button>
-          <button type="button" onclick="setOrderMode('pickup')" id="cartModePickup" class="py-1.5 rounded-lg text-[11px] font-extrabold transition text-zinc-400">🛍️ Pick-up</button>
-          <button type="button" onclick="setOrderMode('delivery')" id="cartModeDelivery" class="py-1.5 rounded-lg text-[11px] font-extrabold transition bg-luna-orange text-white">🛵 Delivery</button>
+          <button type="button" onclick="setOrderMode('dinein')" id="cartModeDinein" class="min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white whitespace-nowrap">🍽️ <span>Dine-in</span></button>
+          <button type="button" onclick="setOrderMode('pickup')" id="cartModePickup" class="min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white whitespace-nowrap">🛍️ <span>Pick-up</span></button>
+          <button type="button" onclick="setOrderMode('delivery')" id="cartModeDelivery" class="min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 bg-luna-orange text-white whitespace-nowrap">🛵 <span>Delivery</span></button>
         </div>
       </div>
 
@@ -477,8 +477,8 @@
           <div id="pickupFields" class="hidden space-y-3 p-3.5 rounded-2xl bg-zinc-900/70 border border-luna-green/30">
             <div class="text-xs font-black text-emerald-400">🛍️ PICK-UP SCHEDULE</div>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="pickupAsapBtn" onclick="setPickupType('asap')" class="py-2 rounded-xl text-xs font-extrabold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight">ASAP (15–20 mins)</button>
-              <button type="button" id="pickupSchedBtn" onclick="setPickupType('scheduled')" class="py-2 rounded-xl text-xs font-extrabold border border-luna-border bg-luna-card text-zinc-400">Schedule Time</button>
+              <button type="button" id="pickupAsapBtn" onclick="setPickupType('asap')" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight flex items-center justify-center text-center transition active:scale-95">ASAP (15–20 mins)</button>
+              <button type="button" id="pickupSchedBtn" onclick="setPickupType('scheduled')" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border border-luna-border bg-luna-card text-zinc-400 flex items-center justify-center text-center transition active:scale-95">Schedule Time</button>
             </div>
             <div id="pickupTimeBox" class="hidden">
               <label class="text-[11px] text-zinc-400 font-bold block mb-1">Preferred Pick-up Time *</label>
@@ -498,10 +498,10 @@
             </div>
 
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="pinGpsBtn" onclick="pinCurrentBrowserLocation()" class="py-2.5 px-2 rounded-xl border border-luna-orange/60 bg-luna-orange/15 hover:bg-luna-orange/25 text-luna-orangeLight text-xs font-black flex items-center justify-center gap-1.5 transition active:scale-95">
+              <button type="button" id="pinGpsBtn" onclick="pinCurrentBrowserLocation()" class="min-h-[44px] px-2.5 rounded-xl border border-luna-orange/60 bg-luna-orange/15 hover:bg-luna-orange/25 text-luna-orangeLight text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95">
                 <span>📍</span><span>PIN MY GPS</span>
               </button>
-              <button type="button" id="openMapPickerBtn" onclick="openMapPickerModal()" class="py-2.5 px-2 rounded-xl border border-emerald-500/50 bg-luna-card hover:bg-zinc-800 text-emerald-400 text-xs font-black flex items-center justify-center gap-1.5 transition active:scale-95">
+              <button type="button" id="openMapPickerBtn" onclick="openMapPickerModal()" class="min-h-[44px] px-2.5 rounded-xl border border-emerald-500/50 bg-luna-card hover:bg-zinc-800 text-emerald-400 text-xs font-black flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95">
                 <span>🗺️</span><span id="openMapPickerLabel">PICK ON MAP</span>
               </button>
             </div>
@@ -516,15 +516,51 @@
           </div>
 
           <div>
-            <label class="text-xs text-zinc-300 font-extrabold uppercase tracking-wider block mb-1.5">PAYMENT METHOD</label>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" onclick="selectPayment('Cash')" data-pay="Cash" class="pay-btn py-2.5 px-3 rounded-xl text-xs font-extrabold border border-luna-orange bg-luna-orange/15 text-luna-orangeLight transition active:scale-95">
-                <div class="text-sm font-black">Cash</div>
-                <div id="cashPaySubLabel" class="text-[10px] font-bold opacity-85">Cash (COD)</div>
+            <label class="text-xs text-zinc-300 font-extrabold uppercase tracking-wider block mb-2">PAYMENT METHOD</label>
+            <div class="flex flex-col gap-2">
+              <button type="button" onclick="selectPayment('Cash')" data-pay="Cash" class="pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border border-luna-orange bg-luna-orange/15 text-left flex items-center gap-3 transition active:scale-[0.99]">
+                <span class="pay-icon w-10 h-10 rounded-xl shrink-0 flex items-center justify-center bg-luna-orange/20 text-luna-orangeLight">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path stroke-linecap="round" d="M6 12h.01M18 12h.01"/>
+                  </svg>
+                </span>
+                <span class="flex-1 min-w-0">
+                  <span class="pay-title block text-sm font-black text-luna-orangeLight leading-tight truncate">Cash</span>
+                  <span id="cashPaySubLabel" class="pay-sub block text-[11px] font-semibold text-zinc-200 leading-tight mt-0.5 truncate">Cash (COD)</span>
+                </span>
+                <span class="pay-check w-5 h-5 rounded-full shrink-0 border border-luna-orange bg-luna-orange text-white flex items-center justify-center">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </span>
               </button>
-              <button type="button" onclick="selectPayment('GCash/QRPh')" data-pay="GCash/QRPh" class="pay-btn py-2.5 px-3 rounded-xl text-xs font-extrabold border border-luna-border bg-zinc-900 text-zinc-300 transition active:scale-95">
-                <div class="text-sm font-black">GCash/QRPh</div>
-                <div class="text-[10px] font-bold opacity-85">Instant QR / E-Wallet</div>
+
+              <button type="button" onclick="selectPayment('GCash/QRPh')" data-pay="GCash/QRPh" class="pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
+                <span class="pay-icon w-10 h-10 rounded-xl shrink-0 flex items-center justify-center bg-zinc-800 text-zinc-400">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path stroke-linecap="round" d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 7h3"/>
+                  </svg>
+                </span>
+                <span class="flex-1 min-w-0">
+                  <span class="pay-title block text-sm font-black text-white leading-tight truncate">GCash/QRPh</span>
+                  <span class="pay-sub block text-[11px] font-semibold text-zinc-400 leading-tight mt-0.5 truncate">Instant QR / E-Wallet</span>
+                </span>
+                <span class="pay-check w-5 h-5 rounded-full shrink-0 border border-zinc-600 bg-transparent text-transparent flex items-center justify-center">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </span>
+              </button>
+
+              <button type="button" onclick="selectPayment('Credit/Debit Card')" data-pay="Credit/Debit Card" class="pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border border-luna-border bg-zinc-900 text-left flex items-center gap-3 transition active:scale-[0.99]">
+                <span class="pay-icon w-10 h-10 rounded-xl shrink-0 flex items-center justify-center bg-zinc-800 text-zinc-400">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-linecap="round" d="M2 10h20M6 15h4m6-1a2 2 0 010 2m2.5-3.5a4 4 0 010 5"/>
+                  </svg>
+                </span>
+                <span class="flex-1 min-w-0">
+                  <span class="pay-title block text-sm font-black text-white leading-tight truncate">Credit/Debit Card</span>
+                  <span class="pay-sub block text-[11px] font-semibold text-zinc-400 leading-tight mt-0.5 truncate">Tap on terminal • No card details needed</span>
+                </span>
+                <span class="pay-check w-5 h-5 rounded-full shrink-0 border border-zinc-600 bg-transparent text-transparent flex items-center justify-center">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </span>
               </button>
             </div>
           </div>
@@ -2187,7 +2223,7 @@
         const active = m === mode;
         const cap = m.charAt(0).toUpperCase() + m.slice(1);
         document.getElementById('mode' + cap).className = `px-3 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 active:scale-95 whitespace-nowrap flex items-center justify-center gap-1.5 ${active ? 'bg-luna-orange text-white shadow-lg shadow-luna-orange/30' : 'text-zinc-300 hover:text-white'}`;
-        document.getElementById('cartMode' + cap).className = `py-1.5 rounded-lg text-[11px] font-extrabold transition ${active ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
+        document.getElementById('cartMode' + cap).className = `min-h-[38px] px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 whitespace-nowrap ${active ? 'bg-luna-orange text-white' : 'text-zinc-400 hover:text-white'}`;
       });
       document.getElementById('dineinFields').classList.toggle('hidden', mode !== 'dinein');
       document.getElementById('pickupFields').classList.toggle('hidden', mode !== 'pickup');
@@ -2216,8 +2252,8 @@
     function setPickupType(type) {
       state.pickupType = type;
       const isAsap = type === 'asap';
-      document.getElementById('pickupAsapBtn').className = `py-2 rounded-xl text-xs font-extrabold border transition ${isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
-      document.getElementById('pickupSchedBtn').className = `py-2 rounded-xl text-xs font-extrabold border transition ${!isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupAsapBtn').className = `min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center text-center transition active:scale-95 ${isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
+      document.getElementById('pickupSchedBtn').className = `min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-center text-center transition active:scale-95 ${!isAsap ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-luna-card text-zinc-400'}`;
       document.getElementById('pickupTimeBox').classList.toggle('hidden', isAsap);
       clearCheckoutError();
     }
@@ -2315,7 +2351,15 @@
       state.paymentMethod = method;
       document.querySelectorAll('.pay-btn').forEach(btn => {
         const active = btn.dataset.pay === method;
-        btn.className = `pay-btn py-2.5 px-3 rounded-xl text-xs font-extrabold border transition active:scale-95 ${active ? 'border-luna-orange bg-luna-orange/15 text-luna-orangeLight' : 'border-luna-border bg-zinc-900 text-zinc-300'}`;
+        btn.className = `pay-btn w-full min-h-[60px] px-3 py-2.5 rounded-2xl border text-left flex items-center gap-3 transition active:scale-[0.99] ${active ? 'border-luna-orange bg-luna-orange/15' : 'border-luna-border bg-zinc-900'}`;
+        const icon = btn.querySelector('.pay-icon');
+        const title = btn.querySelector('.pay-title');
+        const sub = btn.querySelector('.pay-sub');
+        const check = btn.querySelector('.pay-check');
+        if (icon) icon.className = `pay-icon w-10 h-10 rounded-xl shrink-0 flex items-center justify-center ${active ? 'bg-luna-orange/20 text-luna-orangeLight' : 'bg-zinc-800 text-zinc-400'}`;
+        if (title) title.className = `pay-title block text-sm font-black leading-tight truncate ${active ? 'text-luna-orangeLight' : 'text-white'}`;
+        if (sub) sub.className = `pay-sub block text-[11px] font-semibold leading-tight mt-0.5 truncate ${active ? 'text-zinc-200' : 'text-zinc-400'}`;
+        if (check) check.className = `pay-check w-5 h-5 rounded-full shrink-0 border flex items-center justify-center ${active ? 'border-luna-orange bg-luna-orange text-white' : 'border-zinc-600 bg-transparent text-transparent'}`;
       });
     }
 
@@ -2585,7 +2629,9 @@
         const itemsLines = state.cart.map(i => `• ${i.qty}x ${i.name} — ₱${i.unitPrice * i.qty}${i.details ? `\n   (${i.details})` : ''}`).join('\n');
         const paymentLabel = state.paymentMethod === 'Cash'
           ? `Cash (${document.getElementById('cashPaySubLabel').textContent})`
-          : 'GCash/QRPh';
+          : state.paymentMethod === 'Credit/Debit Card'
+            ? 'Credit/Debit Card (Tap on Terminal)'
+            : 'GCash/QRPh';
         const loyaltyLine = state.member ? `\n🎟️ Stampee Member: ${state.member.memberId} (${state.member.phone})` : '';
         const takeawayBoxSummaryLine = takeawayBox.fee > 0
           ? `\nTakeaway Box (${takeawayBox.count} food item${takeawayBox.count === 1 ? '' : 's'} × ₱${TAKEAWAY_BOX_FEE_PER_ITEM}): ₱${takeawayBox.fee}`

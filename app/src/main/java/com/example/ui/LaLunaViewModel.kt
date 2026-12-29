@@ -1089,10 +1089,10 @@ class LaLunaViewModel(
         val deliveryFee = takeawayBoxFee
         val grandTotal = state.grandTotal
         val itemCount = state.totalItemCount
-        val paymentLabel = if (state.paymentMethod == PaymentMethod.CASH) {
-            "Cash (${state.orderMode.cashPaymentLabel()})"
-        } else {
-            state.paymentMethod.label
+        val paymentLabel = when (state.paymentMethod) {
+            PaymentMethod.CASH -> "Cash (${state.orderMode.cashPaymentLabel()})"
+            PaymentMethod.GCASH_QRPH -> state.paymentMethod.label
+            PaymentMethod.CREDIT_DEBIT_CARD -> "Credit/Debit Card (Tap on Terminal)"
         }
 
         val itemsLines = state.cart.joinToString("\n") { item ->

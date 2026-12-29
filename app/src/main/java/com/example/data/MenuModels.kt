@@ -63,7 +63,8 @@ enum class PickupScheduleType {
 
 enum class PaymentMethod(val label: String) {
     CASH("Cash"),
-    GCASH_QRPH("GCash/QRPh")
+    GCASH_QRPH("GCash/QRPh"),
+    CREDIT_DEBIT_CARD("Credit/Debit Card")
 }
 
 enum class SeatingArea(val label: String) {

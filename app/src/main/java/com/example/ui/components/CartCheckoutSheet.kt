@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeliveryDining
@@ -39,6 +42,9 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.rounded.Contactless
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -269,6 +275,7 @@ fun CartCheckoutSheet(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .height(42.dp)
                                 .clip(RoundedCornerShape(9.dp))
                                 .clickable { onModeChange(mode) }
                                 .testTag("cart_mode_${mode.wireValue}"),
@@ -276,7 +283,9 @@ fun CartCheckoutSheet(
                             color = if (active) LunaOrange else Color.Transparent
                         ) {
                             Row(
-                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -294,8 +303,10 @@ fun CartCheckoutSheet(
                                 Text(
                                     text = mode.displayLabel,
                                     style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
                                     color = if (active) Color.White else LunaTextSecondary,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -638,13 +649,14 @@ fun CartCheckoutSheet(
                                         )
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             SeatingArea.entries.forEach { area ->
                                                 val selected = uiState.dineSeating == area
                                                 Surface(
                                                     modifier = Modifier
                                                         .weight(1f)
+                                                        .height(44.dp)
                                                         .clip(RoundedCornerShape(10.dp))
                                                         .clickable { onDineSeatingChange(area) },
                                                     shape = RoundedCornerShape(10.dp),
@@ -654,17 +666,26 @@ fun CartCheckoutSheet(
                                                         if (selected) LunaOrange else LunaBorder
                                                     )
                                                 ) {
-                                                    Text(
-                                                        text = when (area) {
-                                                            SeatingArea.ANY -> "Any"
-                                                            SeatingArea.INDOOR -> "Indoor AC"
-                                                            SeatingArea.AL_FRESCO -> "Al Fresco"
-                                                        },
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = if (selected) Color.White else LunaTextSecondary,
-                                                        textAlign = TextAlign.Center,
-                                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
-                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 6.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = when (area) {
+                                                                SeatingArea.ANY -> "Any"
+                                                                SeatingArea.INDOOR -> "Indoor AC"
+                                                                SeatingArea.AL_FRESCO -> "Al Fresco"
+                                                            },
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (selected) Color.White else LunaTextSecondary,
+                                                            textAlign = TextAlign.Center,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -696,6 +717,7 @@ fun CartCheckoutSheet(
                                         Surface(
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .height(48.dp)
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .clickable { onPickupTypeChange(PickupScheduleType.ASAP) }
                                                 .testTag("pickup_asap_button"),
@@ -703,17 +725,27 @@ fun CartCheckoutSheet(
                                             color = if (isAsap) LunaOrange.copy(alpha = 0.16f) else LunaCard,
                                             border = BorderStroke(1.dp, if (isAsap) LunaOrange else LunaBorder)
                                         ) {
-                                            Text(
-                                                text = "ASAP (15–20 mins)",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (isAsap) LunaOrangeLight else LunaTextSecondary,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp)
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "ASAP (15–20 mins)",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (isAsap) LunaOrangeLight else LunaTextSecondary,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                         Surface(
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .height(48.dp)
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .clickable { onPickupTypeChange(PickupScheduleType.SCHEDULED) }
                                                 .testTag("pickup_scheduled_button"),
@@ -721,13 +753,22 @@ fun CartCheckoutSheet(
                                             color = if (!isAsap) LunaOrange.copy(alpha = 0.16f) else LunaCard,
                                             border = BorderStroke(1.dp, if (!isAsap) LunaOrange else LunaBorder)
                                         ) {
-                                            Text(
-                                                text = "Schedule Time",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (!isAsap) LunaOrangeLight else LunaTextSecondary,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp)
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "Schedule Time",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (!isAsap) LunaOrangeLight else LunaTextSecondary,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                     if (uiState.pickupScheduleType == PickupScheduleType.SCHEDULED) {
@@ -813,6 +854,7 @@ fun CartCheckoutSheet(
                                         Surface(
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .height(48.dp)
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .clickable(enabled = !isPinningGps) {
                                                     if (hasLocationPermission(context)) {
@@ -832,7 +874,9 @@ fun CartCheckoutSheet(
                                             border = BorderStroke(1.dp, LunaOrange.copy(alpha = 0.65f))
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.Center
                                             ) {
@@ -856,7 +900,8 @@ fun CartCheckoutSheet(
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = LunaOrangeLight,
-                                                    maxLines = 1
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
@@ -864,6 +909,7 @@ fun CartCheckoutSheet(
                                         Surface(
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .height(48.dp)
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .clickable { showMapPicker = true }
                                                 .testTag("open_map_picker_button"),
@@ -872,7 +918,9 @@ fun CartCheckoutSheet(
                                             border = BorderStroke(1.dp, LunaEmerald.copy(alpha = 0.55f))
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.Center
                                             ) {
@@ -888,7 +936,8 @@ fun CartCheckoutSheet(
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = LunaEmerald,
-                                                    maxLines = 1
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
@@ -949,7 +998,7 @@ fun CartCheckoutSheet(
                         }
                     }
 
-                    // Payment Method (Strictly Cash or GCash/QRPh)
+                    // Payment Method (Cash, GCash/QRPh, Credit/Debit Card - Tap on Terminal)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "PAYMENT METHOD",
@@ -957,50 +1006,100 @@ fun CartCheckoutSheet(
                             fontWeight = FontWeight.ExtraBold,
                             color = LunaTextSecondary
                         )
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             PaymentMethod.entries.forEach { method ->
                                 val active = uiState.paymentMethod == method
-                                val subLabel = if (method == PaymentMethod.CASH) {
-                                    uiState.orderMode.cashPaymentLabel()
-                                } else {
-                                    "Instant QR / E-Wallet"
+                                val subLabel = when (method) {
+                                    PaymentMethod.CASH -> uiState.orderMode.cashPaymentLabel()
+                                    PaymentMethod.GCASH_QRPH -> "Instant QR / E-Wallet"
+                                    PaymentMethod.CREDIT_DEBIT_CARD -> "Tap on terminal • No card details needed"
+                                }
+                                val methodIcon = when (method) {
+                                    PaymentMethod.CASH -> Icons.Rounded.Payments
+                                    PaymentMethod.GCASH_QRPH -> Icons.Rounded.QrCode2
+                                    PaymentMethod.CREDIT_DEBIT_CARD -> Icons.Rounded.Contactless
                                 }
                                 Surface(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .fillMaxWidth()
+                                        .heightIn(min = 60.dp)
+                                        .clip(RoundedCornerShape(14.dp))
                                         .clickable { onPaymentMethodChange(method) }
                                         .testTag("payment_${method.name.lowercase()}"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (active) LunaOrange.copy(alpha = 0.16f) else LunaSurfaceDark,
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (active) LunaOrange.copy(alpha = 0.14f) else LunaSurfaceDark,
                                     border = BorderStroke(
                                         if (active) 1.5.dp else 1.dp,
                                         if (active) LunaOrange else LunaBorder
                                     )
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Text(
-                                            text = method.label,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (active) LunaOrangeLight else Color.White,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = subLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (active) LunaOrangeLight.copy(alpha = 0.9f) else LunaTextSecondary,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 1
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (active) LunaOrange.copy(alpha = 0.22f) else LunaCardElevated
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = methodIcon,
+                                                contentDescription = null,
+                                                tint = if (active) LunaOrangeLight else LunaTextSecondary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = method.label,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (active) LunaOrangeLight else Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = subLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (active) LunaTextPrimary else LunaTextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(if (active) LunaOrange else Color.Transparent)
+                                                .border(
+                                                    width = 1.5.dp,
+                                                    color = if (active) LunaOrange else LunaBorder,
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (active) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
